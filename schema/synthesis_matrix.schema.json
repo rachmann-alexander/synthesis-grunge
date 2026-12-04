@@ -1,0 +1,421 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/rachmann-alexander/synthesis-grunge/schema/synthesis-matrix-1.0.json",
+  "title": "Synthesis Matrix",
+  "description": "Themes (rows) x sources (columns); each cell holds notes and quotes, or null.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "generated_at",
+    "generator",
+    "layout",
+    "themes",
+    "sources",
+    "matrix"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "generator": {
+      "type": "object",
+      "required": [
+        "tool",
+        "version",
+        "models"
+      ],
+      "properties": {
+        "tool": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "models": {
+          "description": "Model per role (describe, themes, cells, conversation)",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "settings": {
+          "type": "object"
+        },
+        "config_files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "project": {
+      "description": "Project the matrix belongs to",
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        }
+      }
+    },
+    "bibliography": {
+      "description": "Matching of PDFs with BibTeX entries; details in bibliography.json",
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "included_bib": {
+          "type": "string"
+        },
+        "entries_total": {
+          "type": "integer"
+        },
+        "generated_bib": {
+          "type": "string"
+        },
+        "bib_files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "matched": {
+          "type": "integer",
+          "description": "PDFs matched with an entry of the .bib files"
+        },
+        "generated": {
+          "type": "array",
+          "description": "PDFs whose BibTeX entry the program generated (best guess, see generated.bib)",
+          "items": {
+            "type": "object",
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "key": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "needs_check": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "unmatched_pdfs": {
+          "type": "array"
+        },
+        "unmatched_entries": {
+          "type": "array"
+        }
+      }
+    },
+    "screening": {
+      "description": "Result of the title/abstract screening; details in the PRISMA file",
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "prisma_file": {
+          "type": "string"
+        },
+        "records_identified": {
+          "type": "integer"
+        },
+        "records_screened": {
+          "type": "integer"
+        },
+        "excluded": {
+          "type": "integer"
+        },
+        "included": {
+          "type": "integer"
+        },
+        "model": {
+          "type": "string"
+        }
+      }
+    },
+    "research_question": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "layout": {
+      "type": "object",
+      "required": [
+        "rows",
+        "columns"
+      ],
+      "properties": {
+        "rows": {
+          "const": "themes"
+        },
+        "columns": {
+          "const": "sources"
+        }
+      }
+    },
+    "themes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "description",
+          "origin"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^T\\d+$"
+          },
+          "label": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "origin": {
+            "enum": [
+              "user",
+              "llm"
+            ]
+          }
+        }
+      }
+    },
+    "sources": {
+      "description": "Sources: full references, order = column order",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "column_label",
+          "file",
+          "sha256",
+          "page_count",
+          "citation",
+          "text_extracted"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^S\\d+$"
+          },
+          "column_label": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "page_count": {
+            "type": "integer"
+          },
+          "authors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "year": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "venue": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "doi": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "citation": {
+            "type": "string"
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key_concepts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "text_extracted": {
+            "type": "boolean"
+          },
+          "bibtex_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "matrix": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "theme_id",
+          "cells"
+        ],
+        "properties": {
+          "theme_id": {
+            "type": "string"
+          },
+          "cells": {
+            "description": "Key = source id; null = the source does not address the theme",
+            "type": "object",
+            "patternProperties": {
+              "^S\\d+$": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "notes",
+                      "quotes"
+                    ],
+                    "properties": {
+                      "notes": {
+                        "type": "string"
+                      },
+                      "quotes": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "text",
+                            "page",
+                            "verified"
+                          ],
+                          "properties": {
+                            "text": {
+                              "type": "string"
+                            },
+                            "page": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
+                            "verified": {
+                              "type": "boolean"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "conversation": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "synthesis": {
+                "type": "string"
+              },
+              "agreements": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "point": {
+                      "type": "string"
+                    },
+                    "source_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^S\\d+$"
+                      }
+                    }
+                  }
+                }
+              },
+              "disagreements": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "point": {
+                      "type": "string"
+                    },
+                    "source_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^S\\d+$"
+                      }
+                    }
+                  }
+                }
+              },
+              "gaps": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

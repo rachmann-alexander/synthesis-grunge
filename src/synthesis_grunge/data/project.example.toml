@@ -1,0 +1,71 @@
+# Settings for this project only. They override synthesis-grunge.toml.
+# Allowed sections: [project], [[search]], [synthesis], [screening], [reading], [models], [llm], [prompts]
+# Providers and API keys stay global (synthesis-grunge.toml, .env).
+# PDFs and the BibTeX export go into pdfs/, results end up in runs/.
+
+[project]
+# Short description; appears in the JSON output.
+description = ""
+
+# How the literature was found (PRISMA checklist items 6 and 7). One block per database;
+# the information appears in prisma.json and in the PRISMA flow diagram.
+# [[search]]
+# source = "IEEE Xplore"
+# query = '''
+# ("requirements engineering" OR "requirements elicitation") AND ("domain knowledge" OR "tacit knowledge")
+# '''
+# date_from = "2016"         # period from
+# date_to = ""               # period until
+# searched_on = ""           # date of the search, e.g. "2026-11-28"
+# filters = []               # e.g. ["Conferences", "Journals"]
+# hits = 0                   # hits reported by the database (optional)
+# not_retrieved = 0          # hits without an available full text
+# bibtex = "export.bib"      # BibTeX export of this search in pdfs/; its entries are the records
+# not_retrieved_reason = ""  # e.g. "Full text not available for licence reasons"
+# notes = ""
+
+[synthesis]
+research_question = ""
+# Fixed themes (rows of the matrix). Empty: the LLM proposes themes.
+# A theme is a label, or a label with your definition (it then guides screening, cells and conversation).
+themes = [
+  # "Trust in AI tools",
+  # { label = "Use in teaching", description = "How lecturers use AI tools in their courses; not research use." },
+]
+# n_themes = 6
+# language = "English"
+# citation_style = "APA 7"
+
+# Title/abstract screening before the synthesis (PRISMA 2020). Result: screening.json in the
+# project folder, per run also in synthesis_matrix.html. Only included PDFs are synthesised.
+# The screening needs a research question, themes or inclusion criteria.
+[screening]
+# enabled = true
+# Inclusion criteria; empty: "addresses the research question or at least one theme".
+inclusion_criteria = [
+  # "Empirical or conceptual work on requirements engineering",
+]
+# Exclusion criteria E1, E2 ...; E0 (not related to question and themes) always applies.
+exclusion_criteria = [
+  # "No peer review (preprint, poster)",
+]
+# Uncertain cases: "include" (default, usual in PRISMA screening) or "exclude".
+# uncertain = "include"
+# 2 (default): two LLM raters, a third decides conflicts; 1: one LLM decides.
+# raters = 2
+# Without a third model: conflicts count as uncertain.
+# third_rater = false
+# Manual decisions take precedence over the LLM and count as human decisions:
+include_files = []
+exclude_files = []
+# Pages from which the LLM copies title and abstract.
+# pages = 2
+
+[reading]
+# max_quotes = 3
+# conversation = true
+
+[models]
+# Models for this project only, e.g.:
+# screening = "ide3:ultrabrain"
+# cells = "openai:gpt-5.6-sol"

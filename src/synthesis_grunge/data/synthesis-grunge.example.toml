@@ -1,0 +1,122 @@
+# synthesis-grunge: global configuration (applies to all projects)
+# Create a copy:  synthesis-grunge init   (writes synthesis-grunge.toml and .env.example)
+# Precedence (later wins):
+#   1. built-in defaults
+#   2. synthesis-grunge.toml in the working directory or --config FILE
+#   3. projects/<name>/project.toml
+#   4. environment variables SG_MODEL_<ROLE>, e.g. SG_MODEL_CELLS=openai:gpt-5.6-sol
+#   5. command line: --model role=provider:model
+# API keys live in .env, never in this file.
+
+# Defaults for all projects; research question and themes usually go into project.toml.
+[synthesis]
+# Research question; guides the choice of themes. Leave empty if there is none.
+research_question = ""
+# Fixed themes (rows of the matrix). Empty: the LLM proposes n_themes themes.
+themes = [
+  # "Trust in AI tools",
+  # "Assessment formats",
+]
+n_themes = 6
+# Language of notes and syntheses; quotes stay in their original language.
+language = "English"
+citation_style = "APA 7"
+
+# Title/abstract screening before the synthesis (PRISMA). Criteria usually go into project.toml.
+[screening]
+enabled = true
+# Uncertain cases: "include" or "exclude"
+uncertain = "include"
+# 2: two raters (models screening and screening2) screen every record; included only if both include,
+#    excluded only if both exclude; every other case goes to rater 3 (screening3). 1: one model decides.
+raters = 2
+# false: no rater 3; conflicts of raters 1 and 2 count as uncertain.
+third_rater = true
+
+[reading]
+# Characters per chunk when a source is too long for one call.
+max_chars = 120000
+# Maximum number of verbatim quotes per cell and chunk.
+max_quotes = 3
+# Create a "conversation" between the sources per theme.
+conversation = true
+# A second model (role review) checks the matrix against the full texts; the revise model works the
+# feedback in. Off for one run: --no-review
+review = true
+
+[run]
+# Folder with the projects (synthesis-grunge new <name> creates them there).
+projects_dir = "projects"
+workers = 4
+# Store LLM answers per project in <project>/.cache.
+cache = true
+
+[llm]
+temperature = 0.0
+max_tokens = 8000
+timeout = 300
+
+# Model per role, form "provider:model".
+# Roles: default, bibmatch, screening, screening2, screening3, describe, themes, cells, conversation, review, revise, fallback
+# Roles without an entry use "default". Check with: synthesis-grunge ping
+[models]
+default = "ide3:Qwen/Qwen3.8-27B"
+# Steps in when a model fails (error or no valid JSON answer).
+fallback = "ide3:zai-org/GLM-5.3"
+# Small model for the many calls on bibliographic data and summaries.
+describe = "ide3:smallbrain"
+# Reads DOI and title of each PDF for the BibTeX matching and generates missing entries.
+bibmatch = "ide3:smallbrain"
+# Strong model for the one decision on the themes.
+themes = "ide3:ultrabrain"
+# Screening raters 1, 2 and 3: three different models, so that the raters are independent.
+# screening = "ide3:ultrabrain"
+# screening2 = "ide3:smallbrain"
+# screening3 = "kiconnect:ChatGPT"
+# cells = "ide3:Qwen/Qwen3.8-27B"
+# conversation = "ide3:ultrabrain"
+# Reviewer: best a different, strong model, so that the matrix is not checked by its own author.
+# review = "ide3:ultrabrain"
+# Works the reviewer's feedback in; without an entry the default model.
+# revise = "ide3:Qwen/Qwen3.8-27B"
+#
+# Mixing vendors:
+# default  = "anthropic:claude-opus-5-5"
+# fallback = "openai:gpt-5.6-sol"
+# conversation = "gemini:gemini-3.1-pro-preview"
+
+# ---------------------------------------------------------------------------
+# Providers. Built in: anthropic (claude), openai, xai (grok), gemini (google),
+# ollama (local). Own providers for a second key of the same vendor or any
+# OpenAI-compatible endpoint (OpenRouter, vLLM, Ollama ...).
+# ---------------------------------------------------------------------------
+
+[providers.ide3]
+type = "openai_compatible"
+base_url = "https://ai.ide3.de/api"
+api_key_env = "IDE3_API_KEY"
+# merged into every request; here: switch off the thinking of the models
+extra_body = { chat_template_kwargs = { enable_thinking = false } }
+
+# Second Anthropic account:
+# [providers.anthropic2]
+# type = "anthropic"
+# api_key_env = "ANTHROPIC_API_KEY_2"
+
+# A server that allows only a few parallel requests (HTTP 429 "too many concurrent requests"):
+# [providers.kiconnect]
+# type = "openai_compatible"
+# base_url = "https://chat.kiconnect.nrw/api/v1"
+# api_key_env = "KICONNECT_API_KEY"
+# max_concurrent = 2
+
+# OpenRouter, one key for many vendors:
+# [providers.openrouter]
+# type = "openai_compatible"
+# base_url = "https://openrouter.ai/api/v1"
+# api_key_env = "OPENROUTER_API_KEY"
+
+# Ollama on another machine:
+# [providers.ollama]
+# type = "openai_compatible"
+# base_url = "http://gpu-server:11434/v1"

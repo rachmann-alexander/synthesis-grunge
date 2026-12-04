@@ -1,0 +1,293 @@
+[prompts]
+# Prompts of the LLM steps. Placeholders: {{name}}. Curly braces in the JSON examples stay as they are.
+# Every step must ask for exactly one JSON object in the form shown.
+
+# System prompt for all steps. Placeholders: none.
+system = '''You are a meticulous research assistant who builds synthesis matrices for literature reviews. A synthesis matrix organizes research by theme: themes are rows, sources are columns, and each cell holds the notes and verbatim quotes in which a source addresses a theme. You only report what the documents actually say. You never invent content, page numbers or quotes. You always answer with exactly one valid JSON object and nothing else.'''
+
+# Reads DOI and title of a PDF for matching with BibTeX entries (role bibmatch).
+# Placeholders: doc_id, filename, excerpt
+bibmatch = '''
+Find the DOI and the title of this document in its opening pages.
+
+Document id: {{doc_id}}
+File name: {{filename}}
+
+Return JSON:
+{
+  "doi": "the DOI exactly as printed in the text, or null if none is printed",
+  "title": "the full title exactly as printed"
+}
+Do not guess a DOI.
+
+--- OPENING PAGES ---
+{{excerpt}}
+'''
+
+# Builds a BibTeX entry from a PDF that has no entry in the .bib files (role bibmatch).
+# The result is a best guess; the program marks it for checking in the note field.
+# Placeholders: doc_id, filename, excerpt
+bibentry = '''
+Build a bibliographic record for this document from its opening and closing pages.
+
+Document id: {{doc_id}}
+File name: {{filename}}
+
+Return JSON:
+{
+  "entry_type": "article | inproceedings | incollection | book | techreport | phdthesis | mastersthesis | misc",
+  "authors": ["Last, First", "..."],
+  "title": "full title as printed",
+  "year": "year of publication or null",
+  "journal": "journal name for articles, else null",
+  "booktitle": "proceedings or book title for inproceedings/incollection, else null",
+  "publisher": "publisher or null",
+  "volume": "volume or null",
+  "number": "issue number or null",
+  "pages": "page range like 12--34, or null",
+  "doi": "DOI exactly as printed, or null",
+  "url": "URL of the publication as printed, or null"
+}
+Use only what the pages show; use null for everything else. Do not guess a DOI.
+
+--- PAGES ---
+{{excerpt}}
+'''
+
+# Title/abstract screening (role screening).
+# Placeholders: research_question, themes, inclusion_criteria, exclusion_criteria, language, doc_id, filename, excerpt
+screening = '''
+Title/abstract screening for a literature review (PRISMA 2020).
+
+Research question: {{research_question}}
+
+Themes:
+{{themes}}
+
+Inclusion criteria:
+{{inclusion_criteria}}
+
+Exclusion criteria:
+{{exclusion_criteria}}
+
+Step 1: From the opening pages below, copy the title and the abstract exactly as written
+(abstract verbatim, original language; null if the document has no abstract).
+Step 2: Decide using ONLY the title and the abstract:
+- "include": the work fits the inclusion criteria and no exclusion criterion applies.
+- "exclude": at least one exclusion criterion clearly applies; name the first one that applies.
+- "uncertain": title and abstract do not allow a clear decision.
+
+Return JSON:
+{
+  "title": "...",
+  "abstract": "... or null",
+  "authors": ["Last name, First name"],
+  "year": "... or null",
+  "doi": "... or null",
+  "decision": "include | exclude | uncertain",
+  "criterion": "E0 | E1 | ... | null (only for exclude)",
+  "reason": "1-2 sentences in {{language}}",
+  "relevant_themes": ["labels of the themes the work addresses"]
+}
+
+Document id: {{doc_id}}
+File name: {{filename}}
+--- OPENING PAGES ---
+{{excerpt}}
+'''
+
+# Bibliographic data and short summary (role describe).
+# Placeholders: doc_id, filename, citation_style, language, excerpt
+describe = '''
+Extract bibliographic metadata and a short overview from the opening pages of this document.
+
+Document id: {{doc_id}}
+File name: {{filename}}
+
+Return JSON:
+{
+  "authors": ["Last name, First name", ...],
+  "year": "publication year or null",
+  "title": "full title or null",
+  "venue": "journal, book, publisher or null",
+  "doi": "DOI or null",
+  "citation": "complete reference formatted in {{citation_style}}",
+  "column_label": "authors' last names as a short column header, e.g. 'Staples', 'Smith & Lee', 'Smith et al.'",
+  "summary": "3-5 sentences in {{language}}: question, method, main findings",
+  "key_concepts": ["5-10 central concepts of the document"]
+}
+Use null for anything the text does not reveal. Do not guess a DOI.
+
+--- DOCUMENT (opening pages, with [[PAGE n]] markers) ---
+{{excerpt}}
+'''
+
+# Determine the themes (role themes).
+# Placeholders: research_question, task, sources, language
+# {{task}} is themes_task_fixed (themes given) or themes_task_free (the LLM proposes themes).
+themes = '''
+Step 1 of building a synthesis matrix: identify the themes (rows of the matrix).
+
+Research question: {{research_question}}
+
+{{task}}
+
+Sources:
+{{sources}}
+
+Return JSON (all text in {{language}}):
+{
+  "themes": [
+    {
+      "label": "short theme name (2-6 words)",
+      "description": "one sentence: what this row collects"
+    }
+  ]
+}
+'''
+
+# Placeholders: themes (list, "- " per line)
+themes_task_fixed = '''The researcher has fixed the themes below. Keep exactly these themes, in this order, with these labels. Only add a one-sentence description to each.
+{{themes}}'''
+
+# Placeholders: n_themes
+themes_task_free = '''Identify about {{n_themes}} themes (rows of the matrix). Good themes are ideas that several sources discuss, where sources agree, disagree or add different angles. Prefer themes that help answer the research question. Avoid themes that only a single source touches unless they are central.'''
+
+# Fill the cells of one source (role cells).
+# Placeholders: doc_id, column_label, part, themes, language, max_quotes, chunk
+cells = '''
+Step 3 of building a synthesis matrix: read the source thoroughly and fill its column.
+
+Source {{doc_id}} ({{column_label}}){{part}}.
+
+Themes (rows):
+{{themes}}
+
+For EACH theme decide whether this text addresses it.
+- If not: "addressed": false, empty notes and quotes. Empty cells are normal and expected.
+- If yes: write concise notes in {{language}} (what the source says about the theme: claims, evidence,
+  method, position) and copy up to {{max_quotes}} short verbatim quotes (max. 40 words each, exact wording,
+  original language) with the page number taken from the nearest preceding [[PAGE n]] marker.
+
+Return JSON:
+{
+  "cells": [
+    {
+      "theme_id": "T1",
+      "addressed": true,
+      "notes": "…",
+      "quotes": [{"text": "exact quote", "page": 3}]
+    }
+  ]
+}
+Include one entry per theme id.
+
+--- SOURCE TEXT ---
+{{chunk}}
+'''
+
+# Merge notes from several parts of a long source (role cells).
+# Placeholders: theme_label, column_label, language, notes
+merge_notes = '''
+Merge these partial notes on the theme "{{theme_label}}" from the source {{column_label}}
+into one concise, non-redundant note in {{language}}. Do not add anything new.
+
+{{notes}}
+
+Return JSON: {"notes": "…"}
+'''
+
+# Conversation between the sources per theme (role conversation).
+# Placeholders: theme_label, theme_id, theme_description, cells, language
+conversation = '''
+Use the filled row of the synthesis matrix to create a conversation between the sources on
+one theme. Relate the sources to each other: who agrees, who disagrees, who adds a different angle,
+what is missing. Refer to sources by their column label and id, e.g. "Staples (S01)".
+
+Theme: {{theme_label}} ({{theme_id}}) - {{theme_description}}
+
+Cells of this row (sources that do not address the theme are omitted):
+{{cells}}
+
+Return JSON (all text in {{language}}):
+{
+  "synthesis": "one paragraph (4-8 sentences) that synthesizes the sources",
+  "agreements": [{"point": "…", "source_ids": ["S01", "S03"]}],
+  "disagreements": [{"point": "…", "source_ids": ["S02", "S04"]}],
+  "gaps": ["open questions no source answers"]
+}
+'''
+
+# Step 6, review (role review): a second model checks what the matrix says about one source against the
+# full text of that source.
+# Placeholders: doc_id, column_label, part, themes, matrix, language, chunk
+review = '''
+Peer review of a synthesis matrix: check what the matrix says about one source against the source itself.
+
+Source {{doc_id}} ({{column_label}}){{part}}.
+
+Themes (rows of the matrix):
+{{themes}}
+
+What the matrix says about this source: its cell per theme (null = the matrix says the source does not
+address the theme) and every statement of the theme syntheses that cites this source:
+{{matrix}}
+
+Read the source text below and check:
+1. Accuracy: does every note and statement match what the source says? Flag claims the source does not
+   support, misreadings and statements attributed to this source that belong to another.
+2. Completeness: does the source address a theme whose cell is null, or does a cell leave out something
+   that matters for the theme?
+3. Quotes: does each quote support the note it belongs to?
+
+Report only real problems; an empty list is a valid answer. For each problem give the theme, the target
+("cell" or "synthesis"), a short comment, a concrete suggestion for the correction and, where possible,
+a short verbatim quote from the source as evidence (max. 40 words, exact wording, original language) with
+the page number from the nearest preceding [[PAGE n]] marker.
+
+Return JSON (comments and suggestions in {{language}}):
+{
+  "findings": [
+    {"theme_id": "T1", "target": "cell", "type": "unsupported | inaccurate | missing | misattributed | quote",
+     "comment": "…", "suggestion": "…", "evidence": {"text": "exact quote", "page": 3}}
+  ],
+  "assessment": "one sentence on how well the matrix represents this source"
+}
+
+--- SOURCE TEXT ---
+{{chunk}}
+'''
+
+# Step 7, revision (role revise; without an entry in [models] the default model): works the reviewer's
+# findings into one row of the matrix.
+# Placeholders: theme_label, theme_id, theme_description, cells, conversation, findings, language
+revise = '''
+Revise one row of a synthesis matrix with the feedback of a reviewer who checked the matrix against the
+full texts of the sources.
+
+Theme: {{theme_label}} ({{theme_id}}) - {{theme_description}}
+
+Current cells of this row (empty cells omitted; quotes are numbered from 0 per cell):
+{{cells}}
+
+Current conversation between the sources:
+{{conversation}}
+
+Findings of the reviewer for this theme, numbered, with evidence from the sources:
+{{findings}}
+
+Work in every finding that its evidence supports. You may reject a finding; then say why. Change nothing
+the findings do not touch. Quotes: keep existing quotes or remove them (by number); add new quotes only
+verbatim from the evidence of the findings. A cell that was empty may be filled if a finding shows that the
+source addresses the theme.
+
+Return JSON (all text in {{language}}):
+{
+  "cells": {"S01": {"notes": "revised notes", "remove_quotes": [0], "add_quotes": [{"text": "…", "page": 3}]}},
+  "conversation": {"synthesis": "…", "agreements": [{"point": "…", "source_ids": ["S01"]}],
+                   "disagreements": [{"point": "…", "source_ids": ["S02"]}], "gaps": ["…"]},
+  "responses": [{"finding": 1, "action": "accepted", "note": "what was changed"}]
+}
+List only cells that change. Give "conversation" in full if it changes, otherwise null. Give one response
+per finding with action "accepted" or "rejected".
+'''

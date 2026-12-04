@@ -1,0 +1,101 @@
+@startuml workflow
+' Workflow of an investigation with synthesis-grunge; same content as workflow.dot.
+' The HTML report shows the rendering of workflow.dot (Graphviz):
+'   dot -Tsvg docs/workflow.dot -o src/synthesis_grunge/data/workflow.svg
+' Keep both files current: every change of a step, a command or an output file belongs here and in workflow.dot.
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam ArrowColor #444444
+skinparam ActivityBorderColor #444444
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam PartitionBorderColor #888888
+skinparam NoteBackgroundColor #FFF8E1
+skinparam NoteBorderColor #C9A227
+
+title Workflow of the investigation
+
+legend top
+  |= command |= 1 BibTeX |= 2 Screening |= 3 Synthesis |= 4 Review |= 5 Output |
+  | sgr new | creates projects/<project>/ with project.toml and pdfs/ ||||||
+  | sgr list / models / available | information only: projects, which role uses which model, model ids of a provider ||||||
+  | sgr ping | only tests every model with a short question; changes nothing ||||||
+  | scripts/probe_thinking.py | finds the parameter that turns off the thinking of a model; changes nothing ||||||
+  | sgr bib | yes | - | - | - | included.bib |
+  | sgr screen | yes | yes | - | - | screening.json/.html, conflicts.xlsx/.csv, to_retrieve.csv |
+  | sgr build | yes | yes (--no-screening: no) | yes | yes (--no-review: no) | new run folder runs/<run>/ |
+  | sgr show | - | - | - | - | HTML and LaTeX of a run again, without any LLM |
+  Every LLM answer is cached (.cache/): a second run repeats only what changed. --no-cache asks every model again.
+  Each PDF keeps its number S01 ... for good (pdf_ids.json).
+endlegend
+
+start
+:You: search the databases; document each search in
+project.toml [[search]]: source, query, period, date,
+filters, hits, BibTeX export;
+:You: research question, themes (optionally with your
+definition), inclusion criteria I1 ..., exclusion criteria E1 ...
+in project.toml;
+repeat
+:You: put PDFs and BibTeX exports into pdfs/;
+
+partition "1  BibTeX matching   (sgr bib, sgr screen, sgr build; role bibmatch)" {
+  :Read the BibTeX exports and generated.bib;\nremove duplicate entries (DOI, title);
+  :Ignore identical copies of a PDF (same file content);\nnew PDFs get the next free number (pdf_ids.json);
+  :Match each PDF with an entry:\nfile field, DOI found in the PDF text,\nor title similarity >= 0.92;
+  if (PDF without an entry?) then (yes)
+    :Generate a best-guess entry from the PDF\n(generated.bib, note "please check");
+  else (no)
+  endif
+  :Write included.bib and bibliography.json;
+}
+
+partition "2  Title/abstract screening, PRISMA 2020   (sgr screen, sgr build; roles screening, screening2, screening3)" {
+  :Records: entries of the exports,\nPDFs of the other searches;
+  :Remove duplicates (DOI, title);
+  :Title and abstract from the BibTeX entry,\notherwise from the first pages of the PDF;
+  :Raters 1 and 2 decide independently, same prompt:\ninclude / exclude / uncertain\n(research question, themes with definitions, I1 ..., E0 ... En);
+  if (both include or both exclude?) then (yes)
+  else (no)
+    if (third_rater = true?) then (yes)
+      :Rater 3 decides the conflict;
+    else (no)
+      :Your decision in conflicts.xlsx (or .csv):\ndecision, criterion, note;\nit stands in every later run;
+    endif
+    :Still open or uncertain:\npolicy uncertain (default: include);
+  endif
+  :include_files / exclude_files in project.toml take precedence;
+  :Agreement of raters 1 and 2:\npercent, Cohen's kappa, PABAK;
+  if (included record without a PDF?) then (yes)
+    :List it in to_retrieve.csv\n(report not retrieved);
+  else (no)
+  endif
+  :Write screening.json, screening.html,\nconflicts.xlsx and .csv (open conflicts), to_retrieve.csv;
+}
+repeat while (You: open conflicts decided in conflicts.xlsx,\nor PDFs of to_retrieve.csv put into pdfs/?\nThen sgr screen again: answers come from the cache) is (yes)
+-> no: sgr build;
+
+partition "3  Synthesis on the full texts of the included PDFs   (sgr build)" {
+  :New run folder runs/<run>/;\ncopy the included PDFs to runs/<run>/pdfs/;
+  :Read each source: bibliographic data,\nfull citation, overview  (role describe);
+  :Themes: yours from project.toml (your definition wins)\nor proposed by the LLM  (role themes);
+  :Fill the matrix: notes and verbatim quotes with\npage numbers per theme and source  (role cells);
+  :Check each quote against the PDF text:\nexact, punctuation (only punctuation/spaces differ),\nomission (all parts around "..." in order), or not found;
+  :Conversation between the sources per theme:\nagreements, disagreements, gaps  (role conversation);
+}
+
+partition "4  Review and revision   (sgr build; off with --no-review)" {
+  :Another model checks, per source, the cells and every\nstatement of the syntheses that cites it against the\nfull text; findings with evidence  (role review);
+  :Check each evidence quote against the PDF text;
+  :Work the findings into the rows, 15 findings per call:\naccept or reject each finding  (role revise);
+  :Keep new quotes only if they are in the PDF;
+}
+
+partition "5  Output   (sgr build; sgr show writes HTML and LaTeX of a run again)" {
+  :Validate against the JSON schema;
+  :runs/<run>/: synthesis_matrix.json, synthesis_matrix.html,\nsynthesis_matrix.tex, included.bib, prisma.json, run.json;
+}
+:You: check generated BibTeX entries, quotes not found,
+findings the revision rejected; compile the LaTeX file;
+stop
+@enduml

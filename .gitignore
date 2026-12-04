@@ -1,0 +1,50 @@
+# --- secrets: API keys live only in .env ------------------------------------
+.env
+.env.*
+!.env.example
+
+# --- project data stays local: PDFs, BibTeX exports, screening, runs, cache ---
+/projects/
+
+# --- local configuration (template: synthesis-grunge.example.toml) ----------
+/synthesis-grunge.toml
+*.bak-*
+*.bak
+
+# --- Python, uv, tests -------------------------------------------------------
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+.cache/
+.synthesis_cache/
+
+# --- LaTeX by-products (e.g. a report compiled outside projects/) ------------
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc
+
+# --- editors and operating systems -------------------------------------------
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
+
+# --- update archives ----------------------------------------------------------
+sg-update.zip
