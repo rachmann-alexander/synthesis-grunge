@@ -44,15 +44,16 @@ def extract_pages(path: Path) -> list[str]:
     return pages
 
 
-ID_FILE = "pdf_ids.json"  # next to pdfs/: file name -> S number, so that numbers never shift
+ID_FILE = "pdf_ids.json"  # in <project>/.cache/: file name -> S number, so that numbers never shift
 
 
 def stable_ids(pdf_dir: Path, files: list[Path]) -> dict[str, str]:
     """S numbers per file name that stay the same when PDFs are added or removed. The ids are part of
     the prompts, and the cache key contains the prompt: shifting numbers would make every later PDF a new
     question for the models (new answers, possibly new decisions). The first call numbers the files in
-    sort order, as before; later files get the next free number. Stored in <project>/pdf_ids.json."""
-    path = pdf_dir.parent / ID_FILE
+    sort order, as before; later files get the next free number. Stored in <project>/.cache/pdf_ids.json
+    (next to the answers that depend on the numbers)."""
+    path = pdf_dir.parent / ".cache" / ID_FILE
     try:
         known = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
     except (OSError, ValueError):
@@ -67,6 +68,7 @@ def stable_ids(pdf_dir: Path, files: list[Path]) -> dict[str, str]:
             changed = True
     if changed:
         try:
+            path.parent.mkdir(exist_ok=True)
             path.write_text(json.dumps(known, ensure_ascii=False, indent=1, sort_keys=True), encoding="utf-8")
         except OSError:
             pass

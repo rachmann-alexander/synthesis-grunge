@@ -160,7 +160,7 @@ def test_screening_excludes_and_synthesis_uses_only_included(tmp_path: Path, mon
         '[screening]\nexclusion_criteria = ["Not about cities"]\n', encoding="utf-8")
 
     assert cli.main(["screen", "alpha"]) == 0
-    rep = json.loads((alpha / "screening.json").read_text())
+    rep = json.loads((alpha / "screening" / "screening.json").read_text())
     f = rep["flow"]
     # c_copy.pdf is the same file as a_staples.pdf: removed, but not counted as a record
     assert f["identification"]["records_identified"]["project_pdf_folder"] == 2
@@ -189,8 +189,8 @@ def test_screening_excludes_and_synthesis_uses_only_included(tmp_path: Path, mon
     assert "<iframe" not in flow_html and "data-tab" not in flow_html
     assert 'href="#prisma-flow"' in flow_html and 'href="#theme-T1"' in flow_html  # table of contents
     assert 'href="../../pdfs/b_tiede.pdf"' in flow_html
-    assert (alpha / "screening.html").is_file()
-    assert 'href="pdfs/a_staples.pdf"' in (alpha / "screening.html").read_text()
+    assert (alpha / "screening" / "screening.html").is_file()
+    assert 'href="../pdfs/a_staples.pdf"' in (alpha / "screening" / "screening.html").read_text()
     assert "PRISMA flow diagram" in flow_html
     assert json.loads((run / "run.json").read_text())["synthesized_pdfs"] == ["a_staples.pdf"]
     # the run keeps its own copies of the synthesized PDFs; the links of the run point to them
@@ -222,7 +222,7 @@ def test_uncertain_policy(tmp_path: Path, monkeypatch):
     (alpha / "project.toml").write_text('[synthesis]\nthemes = ["Fear"]\n[screening]\nuncertain = "exclude"\n',
                                         encoding="utf-8")
     assert cli.main(["screen", "alpha"]) == 0
-    rep = json.loads((alpha / "screening.json").read_text())
+    rep = json.loads((alpha / "screening" / "screening.json").read_text())
     assert rep["included_files"] == ["a_staples.pdf"] and rep["flow"]["screening"]["uncertain_records"] == 1
     (alpha / "project.toml").write_text('[synthesis]\nthemes = ["Fear"]\n[screening]\nuncertain = "maybe"\n',
                                         encoding="utf-8")
@@ -259,7 +259,7 @@ def test_search_documented_in_prisma(tmp_path: Path, monkeypatch):
     _fill(alpha)
     (alpha / "project.toml").write_text(SEARCH_TOML, encoding="utf-8")
     assert cli.main(["screen", "alpha"]) == 0
-    rep = json.loads((alpha / "screening.json").read_text())
+    rep = json.loads((alpha / "screening" / "screening.json").read_text())
     src = rep["information_sources"][0]
     assert src["source"] == "IEEE Xplore" and src["date_from"] == "2016" and src["hits"] == 3
     assert '"domain knowledge" OR "tacit knowledge"' in src["query"]
@@ -268,7 +268,7 @@ def test_search_documented_in_prisma(tmp_path: Path, monkeypatch):
     assert ident["records_removed_before_screening"]["other_reasons"] == 1
     assert ident["records_removed_before_screening"]["other_reasons_detail"] == {"Licence (IEEE Xplore)": 1}
     assert ident["consistency_note"] is None and rep["flow"]["screening"]["records_screened"] == 2
-    page = (alpha / "screening.html").read_text()
+    page = (alpha / "screening" / "screening.html").read_text()
     assert "Information sources and search strategy" in page and "from 2016" in page
     assert "&quot;domain knowledge&quot; OR &quot;tacit knowledge&quot;" in page
     assert "IEEE Xplore (n = 3)" in page and "IEEE Xplore: the hits reported by the database" in page
@@ -276,7 +276,7 @@ def test_search_documented_in_prisma(tmp_path: Path, monkeypatch):
 
     (alpha / "project.toml").write_text(SEARCH_TOML.replace("hits = 3", "hits = 10"), encoding="utf-8")
     assert cli.main(["screen", "alpha"]) == 0
-    assert "Check:" in (alpha / "screening.html").read_text()
+    assert "Check:" in (alpha / "screening" / "screening.html").read_text()
 
     (alpha / "project.toml").write_text('[[search]]\nquery = "x"\n[synthesis]\nthemes = ["Fear"]\n', encoding="utf-8")
     assert cli.main(["screen", "alpha"]) == 2  # source missing
@@ -340,7 +340,7 @@ def test_bib_matching_merges_files_and_generates_missing_entries(tmp_path: Path,
     assert "2 matched with an export entry" in out and "1 with a new generated entry" in out
     assert "1 generated entries are unchecked" in out and "1 export entries without a PDF" in out
 
-    rep = json.loads((alpha / "bibliography.json").read_text())
+    rep = json.loads((alpha / "screening" / "bibliography.json").read_text())
     assert rep["bib_files"] == ["export1.bib", "export2.bib"]
     assert rep["entries_total"] == 3 and rep["duplicate_entries_removed"] == 1  # same DOI in two files
     matched = {m["file"]: (m["key"], m["method"]) for m in rep["matched"]}
@@ -355,7 +355,7 @@ def test_bib_matching_merges_files_and_generates_missing_entries(tmp_path: Path,
     assert "@article{doe2021guessed," in gen and "please check" in gen and "file = {pdfs/z_orphan.pdf}" in gen
     assert "author = {Doe, Jane and Roe, R.}" in gen and "journal = {Journal of Guesses}" in gen
     assert "10.9999/invented" not in gen and "publisher" not in gen  # DOI not in the PDF, null values dropped
-    merged = (alpha / "included.bib").read_text()
+    merged = (alpha / "screening" / "included.bib").read_text()
     assert "staples86," in merged and "tiede90," in merged and "missing1," in merged and "doe2021guessed," in merged
     assert "staples86dup" not in merged
     assert "file = {pdfs/a_staples.pdf}" in merged and "file = {pdfs/b_tiede.pdf}" in merged
@@ -364,7 +364,7 @@ def test_bib_matching_merges_files_and_generates_missing_entries(tmp_path: Path,
     # second run: the generated entry is matched by its file field, nothing is generated again
     fake.generated.clear()
     assert cli.main(["bib", "alpha"]) == 0
-    rep = json.loads((alpha / "bibliography.json").read_text())
+    rep = json.loads((alpha / "screening" / "bibliography.json").read_text())
     assert fake.generated == [] and (alpha / "generated.bib").read_text() == gen
     assert {m["file"]: m["method"] for m in rep["matched"]}["z_orphan.pdf"] == "file"
     assert rep["generated"][0]["needs_check"] is True and rep["generated"][0]["new"] is False
@@ -376,7 +376,7 @@ def test_bib_matching_merges_files_and_generates_missing_entries(tmp_path: Path,
     capsys.readouterr()
     assert cli.main(["bib", "alpha"]) == 0
     assert "unchecked" not in capsys.readouterr().out
-    assert "An Unrelated Document" in (alpha / "included.bib").read_text()
+    assert "An Unrelated Document" in (alpha / "screening" / "included.bib").read_text()
 
 
 def test_build_with_bib_synthesises_matched_and_generated(tmp_path: Path, monkeypatch, capsys):
@@ -611,7 +611,7 @@ def test_two_raters_and_a_third_for_conflicts(tmp_path: Path, monkeypatch, capsy
         '[screening]\nexclusion_criteria = ["Not about cities"]\n', encoding="utf-8")
 
     assert cli.main(["screen", "alpha"]) == 0
-    rep = json.loads((alpha / "screening.json").read_text())
+    rep = json.loads((alpha / "screening" / "screening.json").read_text())
     rec = {r["file"]: r for r in rep["records"]}
     assert rec["a_staples.pdf"]["stage"] == "included" and rec["a_staples.pdf"]["consensus"] == "agreement"
     assert rec["c_extra.pdf"]["stage"] == "excluded" and rec["c_extra.pdf"]["consensus"] == "agreement"
@@ -623,13 +623,13 @@ def test_two_raters_and_a_third_for_conflicts(tmp_path: Path, monkeypatch, capsy
     assert ag["records_rated_by_both"] == 3 and ag["agreements"] == 2 and ag["conflicts_to_rater3"] == 1
     assert ag["cohens_kappa"] == 0.4  # po = 2/3, pe = 4/9
     assert [x["model"] for x in rep["selection_process"]["raters"]] == ["fake:r1", "fake:r2", "fake:r3"]
-    html = (alpha / "screening.html").read_text()
+    html = (alpha / "screening" / "screening.html").read_text()
     assert "Agreement of raters 1 and 2" in html and "<th>Raters</th>" in html
 
     # rater 3 uncertain: the uncertain policy decides
     r3.decisions["b_tiede.pdf"] = "uncertain"
     assert cli.main(["screen", "alpha"]) == 0
-    rec = {r["file"]: r for r in json.loads((alpha / "screening.json").read_text())["records"]}
+    rec = {r["file"]: r for r in json.loads((alpha / "screening" / "screening.json").read_text())["records"]}
     assert rec["b_tiede.pdf"]["stage"] == "included" and rec["b_tiede.pdf"]["llm_decision"] == "uncertain"
 
     # raters = 1: only rater 1 decides
@@ -692,7 +692,7 @@ def test_two_raters_without_a_third(tmp_path: Path, monkeypatch, capsys):
     # the conflict goes to conflicts.csv; a human decision there wins in the next run
     import csv
 
-    path = alpha / "conflicts.csv"
+    path = alpha / "screening" / "conflicts.csv"
     rows = list(csv.DictReader(path.open(encoding="utf-8-sig")))
     assert [(r["record"], r["open"], r["rater1"], r["rater2"]) for r in rows] == [
         (rec["a_staples.pdf"]["bibtex_key"] or "a_staples.pdf", "yes", "include", "exclude")]
@@ -702,7 +702,7 @@ def test_two_raters_without_a_third(tmp_path: Path, monkeypatch, capsys):
     path.write_text(";".join(head) + "\n" + ";".join(line) + "\n", encoding="utf-8")  # as Excel (German) saves it
     assert cli.main(["screen", "alpha"]) == 0
     out = capsys.readouterr().out
-    rec2 = {r["file"]: r for r in json.loads((alpha / "screening.json").read_text())["records"]}
+    rec2 = {r["file"]: r for r in json.loads((alpha / "screening" / "screening.json").read_text())["records"]}
     a = rec2["a_staples.pdf"]
     assert (a["stage"], a["decided_by"], a["criterion"]) == ("excluded", "human", "E1")
     assert "resolved manually (conflicts file): only furniture" in a["reason"]
@@ -723,6 +723,46 @@ def test_two_raters_without_a_third(tmp_path: Path, monkeypatch, capsys):
     ws["A2"], ws["B2"], ws["C2"] = "include", None, "mobile after all"
     wb.save(xlsx)
     assert cli.main(["screen", "alpha"]) == 0
-    a = {r["file"]: r for r in json.loads((alpha / "screening.json").read_text())["records"]}["a_staples.pdf"]
+    a = {r["file"]: r for r in json.loads((alpha / "screening" / "screening.json").read_text())["records"]}["a_staples.pdf"]
     assert (a["stage"], a["decided_by"]) == ("included", "human") and a["reason"].endswith("mobile after all")
     assert list(csv.DictReader(path.open(encoding="utf-8-sig")))[0]["decision"] == "include"  # CSV follows
+
+
+def test_old_layout_is_moved(tmp_path: Path, monkeypatch):
+    """Projects of the older layout (everything on top) move to screening/ and .cache/ on first use."""
+    monkeypatch.chdir(tmp_path)
+    assert cli.main(["new", "alpha"]) == 0
+    alpha = tmp_path / "projects" / "alpha"
+    for name in ("screening.json", "included.bib", "conflicts.csv", "pdf_ids.json"):
+        (alpha / name).write_text("{}", encoding="utf-8")
+    (alpha / "conflicts.xlsx").write_text("x", encoding="utf-8")
+    from synthesis_grunge.project import require_project
+
+    require_project(alpha)
+    assert sorted(p.name for p in (alpha / "screening").iterdir()) == ["conflicts.csv", "included.bib", "screening.json"]
+    assert (alpha / ".cache" / "pdf_ids.json").is_file() and (alpha / "conflicts.xlsx").is_file()
+    assert not (alpha / "screening.json").exists()
+
+
+def test_status_tells_the_next_step(tmp_path: Path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    _fake_models(monkeypatch)
+    assert cli.main(["new", "alpha"]) == 0
+    alpha = tmp_path / "projects" / "alpha"
+    capsys.readouterr()
+    assert cli.main(["status", "alpha"]) == 0
+    out = capsys.readouterr().out
+    assert "You: add research question, themes, inclusion criteria" in out and "Screening  not run yet" in out
+    _fill(alpha)
+    (alpha / "project.toml").write_text(
+        '[synthesis]\nresearch_question = "How does fear work?"\nthemes = ["Fear"]\n'
+        '[screening]\ninclusion_criteria = ["About fear"]\nraters = 1\n', encoding="utf-8")
+    assert cli.main(["status", "alpha", "--json"]) == 0
+    st = json.loads(capsys.readouterr().out)
+    assert st["next_steps"] == ["Run: uv run sgr screen alpha"]
+    assert cli.main(["build", "alpha", "--run", "r1"]) == 0
+    capsys.readouterr()
+    assert cli.main(["status", "alpha", "--json"]) == 0
+    st = json.loads(capsys.readouterr().out)
+    assert st["latest_run"]["name"] == "r1" and st["screening"]["included"] >= 1
+    assert not any(x.startswith("Run:") for x in st["next_steps"])

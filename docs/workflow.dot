@@ -17,14 +17,15 @@ digraph workflow {
           <td bgcolor="#ECEFF1"><b>5 Output</b></td></tr>
       <tr><td align="left"><font face="Courier">sgr new</font></td><td colspan="5" align="left">creates projects/&lt;project&gt;/ with project.toml and pdfs/</td></tr>
       <tr><td align="left"><font face="Courier">sgr list / models / available</font></td><td colspan="5" align="left">information only: projects, which role uses which model, model ids of a provider</td></tr>
+      <tr><td align="left"><font face="Courier">sgr status</font></td><td colspan="5" align="left">where a project stands and what to do next; reads files only</td></tr>
       <tr><td align="left"><font face="Courier">sgr ping</font></td><td colspan="5" align="left">only tests every model with a short question; changes nothing</td></tr>
       <tr><td align="left"><font face="Courier">scripts/probe_thinking.py</font></td><td colspan="5" align="left">finds the parameter that turns off the thinking of a model; changes nothing</td></tr>
-      <tr><td align="left"><font face="Courier">sgr bib</font></td><td>yes</td><td>-</td><td>-</td><td>-</td><td>included.bib</td></tr>
-      <tr><td align="left"><font face="Courier">sgr screen</font></td><td>yes</td><td>yes</td><td>-</td><td>-</td><td>screening.json/.html,<br/>conflicts.xlsx/.csv, to_retrieve.csv</td></tr>
+      <tr><td align="left"><font face="Courier">sgr bib</font></td><td>yes</td><td>-</td><td>-</td><td>-</td><td>screening/included.bib</td></tr>
+      <tr><td align="left"><font face="Courier">sgr screen</font></td><td>yes</td><td>yes</td><td>-</td><td>-</td><td>screening/,<br/>conflicts.xlsx, to_retrieve.csv</td></tr>
       <tr><td align="left"><font face="Courier">sgr build</font></td><td>yes</td><td>yes <font point-size="9">(--no-screening: no)</font></td><td>yes</td><td>yes <font point-size="9">(--no-review: no)</font></td><td>new run folder<br/>runs/&lt;run&gt;/</td></tr>
       <tr><td align="left"><font face="Courier">sgr show</font></td><td>-</td><td>-</td><td>-</td><td>-</td><td>HTML and LaTeX of a run<br/>again, without any LLM</td></tr>
       <tr><td colspan="6" align="left"><font point-size="10">Every LLM answer is cached (.cache/): a second run repeats only what changed.
-      --no-cache asks every model again. Each PDF keeps its number S01 ... for good (pdf_ids.json).</font></td></tr>
+      --no-cache asks every model again. Each PDF keeps its number S01 ... for good (.cache/pdf_ids.json).</font></td></tr>
     </table>>];
 
   start [shape=circle, label="", width=0.22, style=filled, fillcolor="#222222"];
@@ -38,11 +39,11 @@ digraph workflow {
   subgraph cluster_bib {
     label="1  BibTeX matching   (sgr bib, sgr screen, sgr build; role bibmatch)"; labeljust=l; style="rounded,filled"; fillcolor="#E3F2FD"; color="#888888"; fontname="Helvetica-Bold"; fontsize=11;
     b1 [label="Read the BibTeX exports and generated.bib;\nremove duplicate entries (DOI, title)"];
-    b2 [label="Ignore identical copies of a PDF (same file content);\nnew PDFs get the next free number (pdf_ids.json)"];
+    b2 [label="Ignore identical copies of a PDF (same file content);\nnew PDFs get the next free number (.cache/pdf_ids.json)"];
     b3 [label="Match each PDF with an entry:\nfile field, DOI found in the PDF text,\nor title similarity >= 0.92"];
     b4 [shape=diamond, style=filled, fillcolor="#f6f6f6", label="PDF without\nan entry?"];
     b5 [label="Generate a best-guess entry from the PDF\n(generated.bib, note \"please check\")"];
-    b6 [label="Write included.bib and bibliography.json"];
+    b6 [label="Write screening/included.bib and bibliography.json"];
   }
 
   subgraph cluster_scr {
@@ -60,7 +61,7 @@ digraph workflow {
     s9 [label="Agreement of raters 1 and 2:\npercent, Cohen's kappa, PABAK"];
     s6 [shape=diamond, style=filled, fillcolor="#f6f6f6", label="included record\nwithout a PDF?"];
     s7 [label="List it in to_retrieve.csv\n(report not retrieved)"];
-    s8 [label="Write screening.json, screening.html,\nconflicts.xlsx and .csv (open conflicts), to_retrieve.csv"];
+    s8 [label="Write screening/screening.json and .html, conflicts.xlsx\n(open conflicts), to_retrieve.csv"];
   }
 
   decide   [shape=note, fillcolor="#FFF8E1", label="You: decide the open conflicts in conflicts.xlsx,\nthen sgr screen again (answers come from the cache)"];

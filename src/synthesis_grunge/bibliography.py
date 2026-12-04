@@ -442,11 +442,14 @@ def for_latex(entry: dict) -> dict:
 
 
 def write(report: dict, project: Path) -> None:
-    """Writes <project>/included.bib and bibliography.json and appends new generated entries to
+    """Writes <project>/screening/included.bib and bibliography.json and appends new generated entries to
     <project>/generated.bib (existing entries there, possibly edited by you, stay as they are)."""
+    from .project import state_dir
+
+    state = state_dir(project)
     db = BibDatabase()
     db.entries = [for_latex(e) for e in report["_entries"]]
-    (project / BIB_FILE).write_text(bibtexparser.dumps(db, _writer()), encoding="utf-8")
+    (state / BIB_FILE).write_text(bibtexparser.dumps(db, _writer()), encoding="utf-8")
     path = project / GENERATED_FILE
     if report.get("_stale_unchecked") and path.is_file():
         text = path.read_text(encoding="utf-8")
@@ -464,7 +467,7 @@ def write(report: dict, project: Path) -> None:
             "% Best guess from the PDF: check each entry, correct it here and delete its note field.\n\n")
         sep = "" if old.endswith("\n\n") else ("\n" if old.endswith("\n") else "\n\n")
         path.write_text(old + sep + bibtexparser.dumps(new, _writer()), encoding="utf-8")
-    (project / REPORT_FILE).write_text(json.dumps(public(report), ensure_ascii=False, indent=2), encoding="utf-8")
+    (state / REPORT_FILE).write_text(json.dumps(public(report), ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def entries_by_key(report: dict) -> dict[str, dict]:

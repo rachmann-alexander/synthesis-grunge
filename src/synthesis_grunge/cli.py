@@ -21,7 +21,8 @@ from .config import CONFIG_FILENAME, ROLES, ConfigError, Config, example_files, 
 from .llm import LLMError, build_llm, build_models, cache_dir
 from .pipeline import Settings, run
 from .prisma_report import write_prisma_html
-from .project import (MATRIX_FILE, PDF_DIR, RUN_LOG, RUNS_DIR, ProjectError, init_project, latest_matrix,
+from .project import (MATRIX_FILE, PDF_DIR, RUN_LOG, RUNS_DIR, STATE_DIR, ProjectError, init_project, latest_matrix,
+                      state_dir,
                       list_projects, new_run_dir, pdf_files, require_project, resolve_project)
 from .latex_report import write_latex
 from .report import write_report
@@ -118,6 +119,16 @@ def cmd_list(args) -> int:
     return 0
 
 
+def cmd_status(args) -> int:
+    from .status import format_status, project_status
+
+    project = require_project(_project_path(args))
+    cfg = _load(args, project)
+    st = project_status(project, cfg)
+    print(json.dumps(st, ensure_ascii=False, indent=2) if args.json else format_status(st))
+    return 0
+
+
 def cmd_models(args) -> int:
     cfg, project = _load_for_project(args)
     print(f"Configuration: {', '.join(cfg.sources) or 'no file, built-in defaults'}")
@@ -203,7 +214,7 @@ def run_bibliography(cfg: Config, project: Path, llm) -> dict:
     bibl.write(report, project)
     for line in bibl.summary_lines(report):
         print(line)
-    print(f"Merged BibTeX file: {project / bibl.BIB_FILE}")
+    print(f"Merged BibTeX file: {project / STATE_DIR / bibl.BIB_FILE}")
 
     return report
 
@@ -212,7 +223,8 @@ def screening_settings(cfg: Config) -> "scr.ScreeningSettings":
     sc = cfg.screening
     resolved, problems = ({}, [])
     if cfg.project_dir:
-        resolved, problems = scr.read_conflict_decisions(cfg.project_dir / scr.CONFLICTS_FILE)
+        resolved, problems = scr.read_conflict_decisions(cfg.project_dir / STATE_DIR / scr.CONFLICTS_FILE,
+                                                         cfg.project_dir / scr.CONFLICTS_XLSX)
     for problem in problems:
         print(f"Warning: {problem}", file=sys.stderr)
     return scr.ScreeningSettings(
@@ -255,9 +267,10 @@ def run_screening(cfg: Config, project: Path, llm, bib: dict | None) -> dict:
         report = scr.screen(llm, project / PDF_DIR, settings, project.name, bib)
     except ValueError as e:
         raise ConfigError(str(e)) from e
-    scr.write_conflicts(report, project / scr.CONFLICTS_FILE, settings.resolved)
-    scr.write(report, project / scr.SCREENING_FILE)
-    write_prisma_html(project / scr.SCREENING_FILE, project / PDF_DIR)
+    state = state_dir(project)
+    scr.write_conflicts(report, state / scr.CONFLICTS_FILE, settings.resolved, project / scr.CONFLICTS_XLSX)
+    scr.write(report, state / scr.SCREENING_FILE)
+    write_prisma_html(state / scr.SCREENING_FILE, project / PDF_DIR)
     n = scr.write_retrieval_list(report, bib, project / scr.RETRIEVAL_FILE)
     for line in scr.summary_lines(report):
         print(line)
@@ -318,8 +331,8 @@ def cmd_screen(args) -> int:
         print(f"{mark:<5} {r.get('id') or '---'}  {name[:62]}{who}{unsure}" + (f"  ({votes})" if votes else ""))
         if r["stage"] != "included" and r.get("reason"):
             print(f"            {r.get('criterion') or ''} {r['reason']}")
-    html = project / scr.SCREENING_FILE.replace(".json", ".html")
-    print(f"\nPRISMA log: {project / scr.SCREENING_FILE}")
+    html = project / STATE_DIR / scr.SCREENING_FILE.replace(".json", ".html")
+    print(f"\nPRISMA log: {project / STATE_DIR / scr.SCREENING_FILE}")
     print(f"PRISMA flow diagram: {html}")
     if args.open:
         import webbrowser
@@ -327,7 +340,7 @@ def cmd_screen(args) -> int:
         webbrowser.open(html.resolve().as_uri())
     open_ = sum(1 for r in report["records"] if r.get("consensus") == "conflict" and r.get("decided_by") != "human")
     if open_:
-        print(f"Open conflicts: {open_}; decide them in {project / scr.CONFLICTS_FILE} (column decision: include "
+        print(f"Open conflicts: {open_}; decide them in {project / scr.CONFLICTS_XLSX} (column decision: include "
               "or exclude), then screen again.")
     print("To correct any other decision: [screening] include_files / exclude_files in project.toml, "
           "then screen or build again.")
@@ -363,13 +376,13 @@ def cmd_build(args) -> int:
         report = run_screening(cfg, project, screening_raters(cfg, models), bib)
         files = report["included_files"]
         if not files:
-            print("The screening included no PDF; no synthesis. See screening.json.", file=sys.stderr)
+            print("The screening included no PDF; no synthesis. See screening/screening.json.", file=sys.stderr)
             return 1
     run_dir = new_run_dir(project, args.run)
     if report:
         scr.write(report, run_dir / scr.PRISMA_FILE)
-    shutil.copy(project / bibl.BIB_FILE, run_dir / bibl.BIB_FILE)
-    shutil.copy(project / bibl.REPORT_FILE, run_dir / bibl.REPORT_FILE)
+    shutil.copy(project / STATE_DIR / bibl.BIB_FILE, run_dir / bibl.BIB_FILE)
+    shutil.copy(project / STATE_DIR / bibl.REPORT_FILE, run_dir / bibl.REPORT_FILE)
     copied = copy_run_pdfs(project, run_dir, files)
     print(f"Run {run_dir.name}: synthesis of {len(files)} of {len(pdfs)} PDFs; copied to {copied}")
 
@@ -530,6 +543,12 @@ def build_parser() -> argparse.ArgumentParser:
     ls = sub.add_parser("list", help="projects with PDFs, runs and latest result")
     _add_config_args(ls, models=False)
     ls.set_defaults(func=cmd_list)
+
+    st = sub.add_parser("status", help="where a project stands and what to do next (reads files only)")
+    _add_config_args(st, models=False)
+    st.add_argument("project", help=PROJECT_HELP)
+    st.add_argument("--json", action="store_true", help="machine-readable output")
+    st.set_defaults(func=cmd_status)
 
     m = sub.add_parser("models", help="show which role uses which model")
     _add_config_args(m)

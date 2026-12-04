@@ -38,6 +38,9 @@ htmlcov/
 *.synctex.gz
 *.toc
 
+# --- Claude: personal settings stay local; the skill in .claude/skills/ is shared
+.claude/settings.local.json
+
 # --- editors and operating systems -------------------------------------------
 .DS_Store
 Thumbs.db

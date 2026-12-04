@@ -297,4 +297,4 @@ def test_pdf_ids_stay_when_pdfs_are_added(tmp_path: Path):
     make_pdf(pdfs / "a.pdf", ["Text a, long enough to count as text."])  # sorts first
     assert [(d.path.name, d.id) for d in load_pdfs(pdfs)] == [("a.pdf", "S03"), ("b.pdf", "S01"), ("d.pdf", "S02")]
     assert [d.id for d in load_pdfs(pdfs, only=["d.pdf"])] == ["S02"]
-    assert (tmp_path / "pdf_ids.json").is_file()
+    assert (tmp_path / ".cache" / "pdf_ids.json").is_file()

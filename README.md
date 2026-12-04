@@ -11,15 +11,16 @@ phase. Every `synthesis_matrix.html` shows it in its last chapter. `docs/workflo
 
 | Command | 1 BibTeX | 2 Screening | 3 Synthesis | 4 Review | Output |
 |---|---|---|---|---|---|
+| `sgr status` | where a project stands and what to do next; reads files only |||||
 | `sgr ping` | tests every model with a short question; changes nothing |||||
 | `sgr bib` | yes | – | – | – | `included.bib` |
-| `sgr screen` | yes | yes | – | – | `screening.json/.html`, `conflicts.xlsx/.csv`, `to_retrieve.csv` |
+| `sgr screen` | yes | yes | – | – | `screening/`, `conflicts.xlsx`, `to_retrieve.csv` |
 | `sgr build` | yes | yes (`--no-screening`: no) | yes | yes (`--no-review`: no) | new run folder `runs/<run>/` |
 | `sgr show` | – | – | – | – | HTML and LaTeX of a run again, without any LLM |
 
 Every LLM answer is cached in `.cache/`: a second run asks the models only what changed.
-Each PDF keeps its number (S01, S02 …) for good (`pdf_ids.json` in the project folder): new PDFs get the next
-free number, so adding PDFs never changes the questions about the others. Do not edit or delete that file.
+Each PDF keeps its number (S01, S02 …) for good (`.cache/pdf_ids.json` in the project folder): new PDFs get the
+next free number, so adding PDFs never changes the questions about the others. Do not edit or delete that file.
 
 A build runs these stages:
 
@@ -72,6 +73,7 @@ Every command runs as `uv run sgr …` (or `sgr …` in an activated `.venv`). `
 uv run sgr new my-review                     # creates projects/my-review/ with project.toml
 # put PDFs and BibTeX exports into projects/my-review/pdfs/
 # write research question, searches, themes and criteria into projects/my-review/project.toml
+uv run sgr status my-review                  # where does it stand, what next?
 uv run sgr ping my-review                    # do all models answer?
 uv run sgr screen my-review                  # BibTeX matching and screening (PRISMA)
 # decide the open conflicts in projects/my-review/conflicts.xlsx, put the PDFs of to_retrieve.csv into pdfs/
@@ -85,25 +87,30 @@ uv run sgr show my-review --open             # HTML view of the latest run
 Each synthesis is a project with its own folder under `projects/`. Sources, settings, results and cache of a
 project live only there. Git ignores `projects/`; the data stays local.
 
+On top of a project lies only what you edit or act on; what the program writes lies below.
+
 ```
 projects/re-domain-knowledge/
-  project.toml              research question, searches, themes, criteria, models for this project only
-  pdfs/                     the sources and the BibTeX export(s); new PDFs always go here
-  pdf_ids.json              fixed number (S01, S02 ...) per PDF; do not edit
-  generated.bib             BibTeX entries generated for PDFs without one; check them here
-  included.bib              all BibTeX entries merged, with file = {pdfs/...}
-  bibliography.json         matching of PDFs and BibTeX entries
-  screening.json/.html      PRISMA screening
-  conflicts.xlsx/.csv       conflicts of the two raters; your decisions go here
-  to_retrieve.csv           included records without a PDF
-  runs/2026-12-01_1905/     one folder per run; it does not change afterwards
-    pdfs/                   copies of the PDFs of this synthesis: a fixed set per run
-    synthesis_matrix.json   the result
-    synthesis_matrix.html   the view (PRISMA documentation, matrix, run information, workflow)
-    synthesis_matrix.tex    the report for LaTeX, with included.bib of this run
-    prisma.json, run.json   screening of this run; log: models, settings, PDFs, duration, warnings
-  .cache/                   LLM answers of this project
+  project.toml              you: research question, searches, themes, criteria, models for this project only
+  pdfs/                     you: the sources and the BibTeX export(s); new PDFs always go here
+  generated.bib             you check: BibTeX entries generated for PDFs without one
+  conflicts.xlsx            you decide: conflicts of the two raters
+  to_retrieve.csv           you fetch: included records without a PDF
+  screening/                program: current state of BibTeX matching and screening
+    screening.json/.html      PRISMA log and view
+    included.bib              all BibTeX entries merged, with file = {pdfs/...}
+    bibliography.json         matching of PDFs and BibTeX entries
+    conflicts.csv             the conflicts as CSV (conflicts.xlsx wins)
+  runs/2026-12-01_1905/     program: one folder per build; it does not change afterwards
+    pdfs/                     copies of the PDFs of this synthesis: a fixed set per run
+    synthesis_matrix.json     the result
+    synthesis_matrix.html     the view (PRISMA documentation, matrix, run information, workflow)
+    synthesis_matrix.tex      the report for LaTeX, with included.bib of this run
+    prisma.json, run.json     screening of this run; log: models, settings, PDFs, duration, warnings
+  .cache/                   program: LLM answers and pdf_ids.json (fixed numbers S01 ... of the PDFs); do not touch
 ```
+
+Projects of the older layout (all files on top) move to this layout on first use.
 
 ```bash
 uv run sgr new re-domain-knowledge         # creates projects/re-domain-knowledge/
@@ -415,12 +422,13 @@ A command started inside a project or run folder works from the nearest folder w
 |---|---|---|
 | `sgr init [--force]` | creates the global configuration | `synthesis-grunge.toml`, `.env.example` |
 | `sgr new <project>` | creates a project folder | `projects/<project>/project.toml`, `pdfs/` |
+| `sgr status <project> [--json]` | where the project stands and the next steps; reads files only | – |
 | `sgr list` | projects with number of PDFs, runs and latest result | – |
 | `sgr models [<project>]` | which role uses which model (with the project's settings) | – |
 | `sgr available <provider>` | the model ids a provider offers (`--timeout S`) | – |
 | `sgr ping [<project>]` | sends a tiny request to every configured model (`--timeout S`) | – |
-| `sgr bib <project>` | phase 1: matches PDFs with BibTeX entries | `included.bib`, `generated.bib`, `bibliography.json` |
-| `sgr screen <project>` | phases 1 and 2: matching and title/abstract screening by two raters | `screening.json/.html`, `conflicts.xlsx/.csv`, `to_retrieve.csv` |
+| `sgr bib <project>` | phase 1: matches PDFs with BibTeX entries | `screening/included.bib`, `screening/bibliography.json`, `generated.bib` |
+| `sgr screen <project>` | phases 1 and 2: matching and title/abstract screening by two raters | `screening/…`, `conflicts.xlsx`, `to_retrieve.csv` |
 | `sgr build <project>` | phases 1 to 5: matching, screening, synthesis, review, output | a new folder `runs/<date_time>/` |
 | `sgr show <project>` | writes HTML and LaTeX of a run again, without any model (`--run NAME`, `--open`) | `synthesis_matrix.html/.tex` |
 | `sgr validate <file>` | checks a `synthesis_matrix.json` against the schema | – |
@@ -499,6 +507,17 @@ The JSON file has these main parts:
 - Step 2 of the guide (research the themes, collect search terms) is left out: the search is already done and
   documented in `[[search]]`.
 - Notes and syntheses come from the LLM. Check them before use, especially quotes with `"verified": false`.
+
+## Using it with Claude
+
+The repository contains a Claude skill: `.claude/skills/synthesis-grunge/` (`SKILL.md` and three references:
+commands, project layout, troubleshooting). Claude Code loads it by itself when it works in this repository;
+`CLAUDE.md` points to it. Ask Claude, for example, "Where does my review mobile-learning-spaces stand?" or
+"Screen the project again". The skill starts with `sgr status`, follows its next steps, never reads `.env`,
+and leaves PRISMA decisions (conflicts, inclusion, criteria) to you.
+
+To use the skill in the Claude app, add the folder `.claude/skills/synthesis-grunge/` as a skill (zipped). There
+Claude needs access to this folder on your computer to run `uv run sgr …`.
 
 ## Tests
 

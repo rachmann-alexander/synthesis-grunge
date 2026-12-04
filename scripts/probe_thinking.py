@@ -8,7 +8,7 @@ ultrabrain shows its base model and its preset parameters there.
     uv run python scripts/probe_thinking.py mobile-learning-spaces
     uv run python scripts/probe_thinking.py mobile-learning-spaces ide3:zai-org/GLM-5.3 ide3:ultrabrain
 
-Reads the API key from .env like sgr does. Writes probe_thinking.json next to the project.toml.
+Reads the API key from .env like sgr does. Writes .cache/probe_thinking.json in the project folder.
 """
 from __future__ import annotations
 
@@ -135,7 +135,8 @@ def main() -> int:
                 print(f"  {name:<42} {res['seconds']:>6} s  finish={res['finish_reason']!s:<7} "
                       f"answer={res['answer_chars']:>5}  reasoning={res['reasoning_chars']:>6}  "
                       f"json={'yes' if res['valid_json'] else 'NO '}  tokens={res['completion_tokens']}")
-    out = project / "probe_thinking.json"
+    out = project / ".cache" / "probe_thinking.json"
+    out.parent.mkdir(exist_ok=True)
     out.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"\nDetails: {out}")
     print("Good: short time, finish=stop, json=yes, reasoning=0. Send me the output.")

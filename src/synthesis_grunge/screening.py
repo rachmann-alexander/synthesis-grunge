@@ -586,7 +586,7 @@ def summary_lines(report: dict) -> list[str]:
         lines.append(f"Raters 1 and 2: agreement {ag['agreement_percent']} % on {ag['records_rated_by_both']} records, "
                      f"Cohen's kappa {ag['cohens_kappa']}, PABAK {ag.get('pabak')}; {conflicts}")
         if open_:
-            lines.append(f"    open conflicts: decide them in {CONFLICTS_FILE} (column decision: include or exclude)")
+            lines.append(f"    open conflicts: decide them in {CONFLICTS_XLSX} (column decision: include or exclude)")
         if ag["rating_errors"]:
             lines.append(f"    ratings without answer: {ag['rating_errors']} (see screening.json)")
         if ag["fallback_answers"]:
@@ -640,7 +640,7 @@ def _decision_rows(rows, name: str, decisions: dict, problems: list) -> None:
                              "note": str(row.get("note") or "").strip()}
 
 
-def read_conflict_decisions(path: Path) -> tuple[dict, list[str]]:
+def read_conflict_decisions(path: Path, xlsx: Path | None = None) -> tuple[dict, list[str]]:
     """Human decisions on conflicts: record -> {decision, criterion, note}. Reads conflicts.csv and, next to it,
     conflicts.xlsx; a decision in the workbook wins. Returns (decisions, problems)."""
     import csv
@@ -653,7 +653,7 @@ def read_conflict_decisions(path: Path) -> tuple[dict, list[str]]:
             # Excel with German settings saves with ";" or tabs
             delimiter = max((",", ";", "\t"), key=header.count)
             _decision_rows(enumerate(csv.DictReader(f, delimiter=delimiter), start=2), path.name, decisions, problems)
-    xlsx = path.with_name(CONFLICTS_XLSX)
+    xlsx = xlsx or path.with_name(CONFLICTS_XLSX)
     if xlsx.is_file():
         try:
             from openpyxl import load_workbook
@@ -668,7 +668,7 @@ def read_conflict_decisions(path: Path) -> tuple[dict, list[str]]:
     return decisions, problems
 
 
-def write_conflicts(report: dict, path: Path, previous: dict | None = None) -> int:
+def write_conflicts(report: dict, path: Path, previous: dict | None = None, xlsx: Path | None = None) -> int:
     """CSV of the rater conflicts with columns for the human decision. Decisions already made are kept;
     rows you decided earlier whose raters now agree stay in the file; your decision still applies to them.
     Returns the number of conflicts still open."""
@@ -694,7 +694,7 @@ def write_conflicts(report: dict, path: Path, previous: dict | None = None) -> i
         rows.append([mine["decision"], mine.get("criterion") or "", mine.get("note", ""), record,
                      "raters now agree; your decision applies", "", "", "", "", "", "", "", "", "", ""])
     if not rows:
-        for f in (path, path.with_name(CONFLICTS_XLSX)):
+        for f in (path, xlsx or path.with_name(CONFLICTS_XLSX)):
             if f.is_file():
                 f.unlink()
         return 0
@@ -703,7 +703,7 @@ def write_conflicts(report: dict, path: Path, previous: dict | None = None) -> i
         w.writerow(CONFLICT_COLUMNS)
         w.writerows(rows)
     crit = [c["id"] for c in (report.get("eligibility_criteria") or {}).get("exclusion") or []] or ["E0"]
-    write_conflicts_xlsx(rows, path.with_name(CONFLICTS_XLSX), crit, report)
+    write_conflicts_xlsx(rows, xlsx or path.with_name(CONFLICTS_XLSX), crit, report)
     return open_
 
 

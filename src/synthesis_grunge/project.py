@@ -22,6 +22,19 @@ PROJECT_FILE = "project.toml"
 PDF_DIR = "pdfs"
 RUNS_DIR = "runs"
 CACHE_DIR = ".cache"
+STATE_DIR = "screening"  # current state of BibTeX matching and screening, written by bib and screen
+
+# Layout of a project: on top only what you edit or act on; everything the program derives is below.
+#   project.toml, pdfs/          you: settings, sources and BibTeX exports
+#   generated.bib                you: check the generated entries
+#   conflicts.xlsx               you: decide the conflicts of the raters
+#   to_retrieve.csv              you: fetch these PDFs into pdfs/
+#   screening/                   program: screening.json/.html, included.bib, bibliography.json, conflicts.csv
+#   runs/<run>/                  program: one folder per build, unchanged afterwards
+#   .cache/                      program: LLM answers, pdf_ids.json (the numbers S01 ... of the PDFs)
+_MOVED = {"screening.json": STATE_DIR, "screening.html": STATE_DIR, "included.bib": STATE_DIR,
+          "bibliography.json": STATE_DIR, "conflicts.csv": STATE_DIR,
+          "pdf_ids.json": CACHE_DIR, "probe_thinking.json": CACHE_DIR}
 MATRIX_FILE = "synthesis_matrix.json"
 RUN_LOG = "run.json"
 
@@ -42,7 +55,30 @@ def require_project(path: Path) -> Path:
     if not (path / PROJECT_FILE).is_file():
         hint = f"synthesis-grunge new {path.name}" if len(path.parts) <= 2 else f"synthesis-grunge new {path}"
         raise ProjectError(f"No project in {path} ({PROJECT_FILE} is missing). Create one with: {hint}")
+    migrate_layout(path)
     return path
+
+
+def state_dir(project: Path) -> Path:
+    folder = project / STATE_DIR
+    folder.mkdir(exist_ok=True)
+    return folder
+
+
+def migrate_layout(project: Path) -> list[str]:
+    """Moves files of the older layout (everything on top) to screening/ and .cache/. Returns what moved."""
+    moved = []
+    for name, folder in _MOVED.items():
+        old, new = project / name, project / folder / name
+        if old.is_file() and not new.exists():
+            new.parent.mkdir(exist_ok=True)
+            old.replace(new)
+            moved.append(f"{name} -> {folder}/")
+    if moved:
+        import sys
+
+        print(f"{project.name}: moved to the new layout: " + ", ".join(moved), file=sys.stderr)
+    return moved
 
 
 def init_project(path: Path) -> Path:

@@ -19,14 +19,15 @@ legend top
   |= command |= 1 BibTeX |= 2 Screening |= 3 Synthesis |= 4 Review |= 5 Output |
   | sgr new | creates projects/<project>/ with project.toml and pdfs/ ||||||
   | sgr list / models / available | information only: projects, which role uses which model, model ids of a provider ||||||
+  | sgr status | where a project stands and what to do next; reads files only ||||||
   | sgr ping | only tests every model with a short question; changes nothing ||||||
   | scripts/probe_thinking.py | finds the parameter that turns off the thinking of a model; changes nothing ||||||
-  | sgr bib | yes | - | - | - | included.bib |
-  | sgr screen | yes | yes | - | - | screening.json/.html, conflicts.xlsx/.csv, to_retrieve.csv |
+  | sgr bib | yes | - | - | - | screening/included.bib |
+  | sgr screen | yes | yes | - | - | screening/, conflicts.xlsx, to_retrieve.csv |
   | sgr build | yes | yes (--no-screening: no) | yes | yes (--no-review: no) | new run folder runs/<run>/ |
   | sgr show | - | - | - | - | HTML and LaTeX of a run again, without any LLM |
   Every LLM answer is cached (.cache/): a second run repeats only what changed. --no-cache asks every model again.
-  Each PDF keeps its number S01 ... for good (pdf_ids.json).
+  Each PDF keeps its number S01 ... for good (.cache/pdf_ids.json).
 endlegend
 
 start
@@ -41,13 +42,13 @@ repeat
 
 partition "1  BibTeX matching   (sgr bib, sgr screen, sgr build; role bibmatch)" {
   :Read the BibTeX exports and generated.bib;\nremove duplicate entries (DOI, title);
-  :Ignore identical copies of a PDF (same file content);\nnew PDFs get the next free number (pdf_ids.json);
+  :Ignore identical copies of a PDF (same file content);\nnew PDFs get the next free number (.cache/pdf_ids.json);
   :Match each PDF with an entry:\nfile field, DOI found in the PDF text,\nor title similarity >= 0.92;
   if (PDF without an entry?) then (yes)
     :Generate a best-guess entry from the PDF\n(generated.bib, note "please check");
   else (no)
   endif
-  :Write included.bib and bibliography.json;
+  :Write screening/included.bib and bibliography.json;
 }
 
 partition "2  Title/abstract screening, PRISMA 2020   (sgr screen, sgr build; roles screening, screening2, screening3)" {
@@ -70,7 +71,7 @@ partition "2  Title/abstract screening, PRISMA 2020   (sgr screen, sgr build; ro
     :List it in to_retrieve.csv\n(report not retrieved);
   else (no)
   endif
-  :Write screening.json, screening.html,\nconflicts.xlsx and .csv (open conflicts), to_retrieve.csv;
+  :Write screening/screening.json and .html, conflicts.xlsx\n(open conflicts), to_retrieve.csv;
 }
 repeat while (You: open conflicts decided in conflicts.xlsx,\nor PDFs of to_retrieve.csv put into pdfs/?\nThen sgr screen again: answers come from the cache) is (yes)
 -> no: sgr build;
