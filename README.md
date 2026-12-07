@@ -6,7 +6,9 @@ themes form the rows, sources the columns, notes and quotes fill the cells. An L
 
 ## Workflow
 
-`docs/workflow.dot` draws the whole workflow: your steps, the steps of the program, and which command runs which
+![Workflow](docs/workflow.svg)
+
+`docs/workflow.svg` draws the whole workflow: your steps, the steps of the program, and which command runs which
 phase. Every `synthesis_matrix.html` shows it in its last chapter. `docs/workflow.puml` has the same content.
 
 | Command | 1 BibTeX | 2 Screening | 3 Synthesis | 4 Review | Output |
@@ -27,7 +29,8 @@ A build runs these stages:
 1. **BibTeX matching** (only if `pdfs/` holds `.bib` files). The LLM reads DOI and title from the first pages
    of each PDF. The program assigns each PDF to a BibTeX entry and writes `included.bib`.
 2. **Screening (PRISMA).** Two LLM raters decide independently on title and abstract. A record is included if
-   both include it and excluded if both exclude it; a third rater decides all other cases.
+   both include it and excluded if both exclude it. The remaining conflicts go to a third LLM rater by default,
+   or to the human reviewer when `third_rater = false`.
 3. **Read sources.** pypdf extracts the text page by page. The LLM reads the first pages and returns authors,
    year, title, full citation (default APA 7), column label (surnames) and a short overview.
 4. **Determine themes.** You set themes, or the LLM proposes them from the overviews and the research question.
@@ -122,7 +125,7 @@ uv run sgr show re-domain-knowledge --open # HTML view of the latest run in the 
 
 ## BibTeX matching
 
-Put one or more BibTeX exports (e.g. from IEEE Xplore) into `pdfs/`. They are optional: journals often deliver
+Put one or more BibTeX exports with abstracts (e.g. from IEEE Xplore) into `pdfs/`. They are optional: journals often deliver
 no BibTeX file, and some PDFs come from elsewhere. Before the screening the program:
 
 1. reads all `.bib` files in `pdfs/` and `generated.bib` in the project folder, and drops duplicate entries
@@ -184,27 +187,33 @@ Criteria and corrections go into `project.toml`:
 inclusion_criteria = ["Empirical or conceptual work on requirements engineering"]
 exclusion_criteria = ["No peer review"]       # becomes E1; E0 "not related to question and themes" always applies
 uncertain = "include"
-raters = 2                                    # 2: two raters plus a third for conflicts; 1: one model decides
-third_rater = true                            # false: conflicts count as uncertain
+raters = 2                                    # 2: two raters, with an optional third rater; 1: one model decides
+third_rater = true                            # true: a third LLM decides conflicts; false: you decide them
 include_files = []                            # include manually (PDF file names or BibTeX keys)
 exclude_files = ["Survey on Differences ….pdf"]  # exclude manually
 ```
 
-**Two raters.** With `raters = 2` (default) the models of the roles `screening` (rater 1) and `screening2`
+**Two raters.** With `raters = 2` (default), the models of the roles `screening` (rater 1) and `screening2`
 (rater 2) screen every record independently with the same prompt. Both include: included. Both exclude:
-excluded. Every other combination (disagreement, or uncertain from one rater) goes to rater 3 (`screening3`). If
-rater 3 is uncertain too, `uncertain` decides. A rater without an answer counts as a conflict; a failed rater 3
-counts as uncertain. Use three different models; `build` and `screen` warn if two raters share a model.
-Without a third model, set `third_rater = false` in `[screening]`: then you decide the conflicts. `screen` and
-`build` write them to `conflicts.xlsx` (Excel, with drop-down lists and a sheet "How to") and `conflicts.csv` in
-the project folder: title, year, abstract, both ratings with their
-reasons, and the empty columns `decision` (`include` or `exclude`), `criterion` (e.g. `E1`) and `note`. The next
-`screen` or `build` takes your decisions as manual decisions (`decided_by: human`); conflicts you have not
-decided count as uncertain, and `uncertain` decides. Decisions stay in the files when they are written again.
-Fill in either file; a decision in `conflicts.xlsx` wins over one in `conflicts.csv`. Close the workbook before
-the run, or the program cannot write it again (the CSV is written anyway).
-`screening.json` keeps the three ratings per record (`ratings`, `consensus`) and the agreement of raters 1 and 2
-(`flow.screening.rater_agreement`: percent, Cohen's kappa, PABAK, conflicts, decisions of rater 3 or yours).
+excluded. Every other combination (disagreement, or uncertain from one rater) is a conflict.
+A rater that returns no valid answer also counts as a conflict.
+
+By default (`third_rater = true`), conflicts go to rater 3 (`screening3`). If rater 3 includes or excludes the
+record, that decision stands; if rater 3 is uncertain or fails to answer, `uncertain` decides. Use three different
+models; `build` and `screen` warn if two raters share a model.
+
+Set `third_rater = false` when the conflicts should be decided by the human reviewer. `screen` and `build` write
+them to `conflicts.xlsx` (Excel, with drop-down lists and a sheet "How to") and `conflicts.csv` in the project
+folder: title, year, abstract, both ratings with their reasons, and the columns `decision` (`include` or `exclude`),
+`criterion` (e.g. `E1`) and `note`. Fill in either file; a decision in `conflicts.xlsx` wins over one in
+`conflicts.csv`. Close the workbook before the run, or the program cannot write it again (the CSV is written
+anyway). The next `screen` or `build` takes your decisions as manual decisions (`decided_by: human`). Conflicts
+you have not decided count as uncertain, and `uncertain` decides. Decisions stay in the files when they are written
+again.
+
+`screening.json` keeps the available ratings per record (`ratings`, `consensus`) and the agreement of raters 1 and 2
+(`flow.screening.rater_agreement`: percent, Cohen's kappa, PABAK, conflicts, decisions of rater 3 or the human
+reviewer).
 Kappa is low when almost all records are excluded, even with high agreement; PABAK (prevalence-adjusted
 bias-adjusted kappa, three categories) corrects for that. The HTML shows them in
 the criteria section and in the column "Raters"; the LaTeX file describes the procedure. If the fallback model
@@ -330,7 +339,7 @@ Each role can use another model:
 | `bibmatch` | read DOI and title of each PDF; generate entries for PDFs without one | `anthropic:claude-sonnet-5-5` |
 | `screening` | screening rater 1: copy title and abstract, decide on inclusion | `default` |
 | `screening2` | screening rater 2: decides independently (use another model) | `default` |
-| `screening3` | screening rater 3: decides conflicts of raters 1 and 2 | `default` |
+| `screening3` | optional screening rater 3: decides conflicts of raters 1 and 2 | `default` |
 | `describe` | read the first pages: metadata, full citation, overview | `anthropic:claude-sonnet-5-5` |
 | `themes` | determine themes and describe them in one sentence | `default` |
 | `cells` | read sources in full, fill the cells | `default` |
