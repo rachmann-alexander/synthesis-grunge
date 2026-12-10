@@ -105,6 +105,27 @@ LABEL = {"included": "included", "excluded": "excluded", "removed_duplicate": "d
 SOURCE_LABEL = {"bibtex": "abstract from BibTeX", "pdf": "abstract from PDF"}
 
 
+def render_validation(pv: dict | None) -> str:
+    """The pilot check against a human (sgr pilot --evaluate)."""
+    if not pv or not pv.get("decided"):
+        return ""
+    names = {"rater1": "Rater 1", "rater2": "Rater 2", "final": "Final automated decision"}
+    rows = "".join(
+        f"<tr><td>{names[w]}</td><td>{a['n']}</td><td>{a['agreement_percent']} %</td><td>{a['cohens_kappa']}</td>"
+        f"<td>{a['human_include_other_exclude']}</td><td>{a['human_exclude_other_include']}</td></tr>"
+        for w, a in (pv.get("agreement") or {}).items() if a.get("n"))
+    est = pv.get("estimate") or {}
+    sens = (f" Weighted by stratum, the estimated sensitivity of the automated screening is {est['recall']} %; "
+            f"estimated relevant records missed: {est['missed']}." if est.get("recall") is not None else "")
+    missed = "".join(f"<li>{_e(m['record'])}: {_e(m.get('title') or '')}</li>" for m in pv.get("missed_by_automation") or [])
+    return f"""<p><b>Pilot check against a human</b>: a person screened a stratified random sample of {pv['n']} records
+blind to the ratings ({pv['n_included_stratum']} of the {pv['strata']['included']} records the automation included,
+{pv['n_excluded_stratum']} of the {pv['strata']['excluded']} it excluded; seed {pv['seed']}); {pv['decided']} decided.{sens}</p>
+<table class="agree"><thead><tr><th>Human vs</th><th>n</th><th>Agreement</th><th>κ</th><th>human in / it out</th>
+<th>human out / it in</th></tr></thead><tbody>{rows}</tbody></table>
+{('<p>Included by the human, excluded by the automation:</p><ul>' + missed + '</ul>') if missed else ''}"""
+
+
 def render_agreement(ag: dict | None) -> str:
     if not ag:
         return ""
@@ -288,7 +309,7 @@ Source: Page MJ, et al. BMJ 2021;372:n71. doi: 10.1136/bmj.n71. Licensed under
     <div class="note">Uncertain cases: {'included' if crit.get('uncertain_policy') == 'include' else 'excluded'}</div></div>
   <div><b>{_e(sel.get('stage', ''))}</b><p>{_e(sel.get('description', ''))}</p>
     <div class="note">Basis: {_e(sel.get('basis', ''))}<br>{raters_html} ·
-    manual decisions: {_e(sel.get('reviewers', {}).get('human_decisions', 0))}</div>{agreement_html}</div>
+    manual decisions: {_e(sel.get('reviewers', {}).get('human_decisions', 0))}</div>{agreement_html}{render_validation(report.get('human_validation'))}</div>
 </div>"""
     records = f"""<div class="filters">
   <label><input type="radio" name="prisma-filter" value="" checked> all</label>

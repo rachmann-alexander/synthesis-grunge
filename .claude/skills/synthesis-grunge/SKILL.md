@@ -36,6 +36,7 @@ same as JSON.
 | 6 Decide the open conflicts | researcher | `projects/<project>/conflicts.xlsx`, column `decision` |
 | 7 Fetch the missing full texts | researcher | `projects/<project>/to_retrieve.csv` -> `pdfs/` |
 | 8 Screen again (fast, from the cache) | you | `uv run sgr screen <project>` |
+| 8a Optional: check the screening against the researcher | you, then researcher, then you | `uv run sgr pilot <project>` -> `pilot.xlsx` -> `uv run sgr pilot <project> --evaluate` |
 | 9 Synthesis | you | `uv run sgr build <project>` -> `runs/<date_time>/` |
 | 10 Check and report | researcher, you help | `generated.bib`, quotes not found, HTML view, LaTeX |
 
@@ -51,6 +52,10 @@ start it in their terminal; never start a second build of the same project at th
 - **Conflicts and inclusion are the researcher's decisions.** You may summarise a conflict (title, abstract, both
   ratings) to help; the researcher fills in `decision`. A decision there stands in every later run.
 - **Changing criteria, themes or models re-screens.** Tell the user before: new answers mean new conflicts.
+- **The pilot is blind.** Never fill in `pilot.xlsx` and never show the researcher the models' ratings of the
+  sampled records before `--evaluate`; that would void the check. Draw the sample only once the criteria are final.
+- **Prompts are versioned.** Each run records SHA-256 fingerprints of its prompts (`run.json`, `prompts.json`). If
+  the user edits a prompt, say that the version changes and the affected steps will be asked again.
 - Leave the user's own files in a project (notes, LaTeX drafts in a run folder, own subfolders) alone.
 
 ## Reading the results

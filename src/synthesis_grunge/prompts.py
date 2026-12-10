@@ -64,12 +64,40 @@ def check_templates(templates: dict, origin: str) -> list[str]:
 
 
 _templates: dict[str, str] = default_templates()
+_overridden: set[str] = set()
+
+# Prompts per step, for the fingerprints in screening.json and synthesis_matrix.json
+SCREENING_PROMPTS = ("system", "screening")
+SYNTHESIS_PROMPTS = ("system", "describe", "themes", "themes_task_fixed", "themes_task_free", "cells",
+                     "merge_notes", "conversation", "review", "revise")
 
 
 def configure(overrides: dict[str, str] | None) -> None:
     """Sets the active prompts: defaults plus overrides from the configuration."""
-    global _templates
+    global _templates, _overridden
     _templates = {**default_templates(), **(overrides or {})}
+    _overridden = set(overrides or {})
+
+
+def fingerprint(text: str) -> str:
+    """Short SHA-256 of a prompt template (first 12 hex digits): the version of the prompt."""
+    import hashlib
+
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+
+
+def fingerprints(names=None) -> dict:
+    """Version of the active prompts: {"set": hash over all, "prompts": {name: hash}, "changed": [...]}.
+    "changed" lists the prompts that differ from the defaults of this version of the tool."""
+    names = list(names or _templates)
+    per = {n: fingerprint(_templates[n]) for n in names}
+    return {"set": fingerprint("\n".join(f"{n}={per[n]}" for n in sorted(per))), "prompts": per,
+            "changed": sorted(n for n in names if n in _overridden)}
+
+
+def archive() -> dict:
+    """All active prompt texts with their fingerprints, to keep with a run."""
+    return {"fingerprints": fingerprints(), "templates": dict(_templates)}
 
 
 def render(name: str, **values) -> str:

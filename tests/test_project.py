@@ -766,3 +766,81 @@ def test_status_tells_the_next_step(tmp_path: Path, monkeypatch, capsys):
     st = json.loads(capsys.readouterr().out)
     assert st["latest_run"]["name"] == "r1" and st["screening"]["included"] >= 1
     assert not any(x.startswith("Run:") for x in st["next_steps"])
+
+
+def test_pilot_check_against_a_human(tmp_path: Path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    base = FakeLLM()
+    r1 = Rater("fake:r1", {"a_staples.pdf": "include", "b_tiede.pdf": "exclude", "c_extra.pdf": "exclude"})
+    r2 = Rater("fake:r2", {"a_staples.pdf": "include", "b_tiede.pdf": "exclude", "c_extra.pdf": "exclude"})
+    models = {r: base for r in ROLES}
+    models.update(screening=r1, screening2=r2, screening3=base)
+    monkeypatch.setattr(cli, "build_models", lambda cfg: models)
+    assert cli.main(["new", "alpha"]) == 0
+    alpha = tmp_path / "projects" / "alpha"
+    _fill(alpha)
+    make_pdf(alpha / "pdfs" / "c_extra.pdf", ["A third text about something else entirely.", "Second page."])
+    (alpha / "project.toml").write_text(
+        '[synthesis]\nresearch_question = "How does fear work?"\nthemes = ["Fear"]\n'
+        '[screening]\ninclusion_criteria = ["About fear"]\nthird_rater = false\n', encoding="utf-8")
+    assert cli.main(["pilot", "alpha"]) == 1  # no screening yet
+    assert cli.main(["screen", "alpha"]) == 0
+    capsys.readouterr()
+
+    assert cli.main(["pilot", "alpha", "--included", "5", "--excluded", "5"]) == 0
+    assert "Pilot sample: 3 records (1 of the 1 records the automation included, 2 of the 2" in capsys.readouterr().out
+    assert cli.main(["pilot", "alpha"]) == 1  # the sheet exists: no silent overwrite
+    from openpyxl import load_workbook
+
+    sheet = alpha / "pilot.xlsx"
+    wb = load_workbook(sheet)
+    ws = wb["Pilot"]
+    head = [c.value for c in ws[1]]
+    assert head[:3] == ["decision", "note", "record"] and "rater1" not in head  # blind
+    col = {r[2].value: r[0].row for r in ws.iter_rows(min_row=2)}
+    keys = {k for k in col}
+    rec = {r["file"]: r for r in json.loads((alpha / "screening" / "screening.json").read_text())["records"]}
+    key = {f: rec[f]["bibtex_key"] or f for f in rec}
+    assert keys == set(key.values())
+    ws[f"A{col[key['a_staples.pdf']]}"] = "include"
+    ws[f"A{col[key['b_tiede.pdf']]}"] = "include"  # the automation excluded it: a miss
+    ws[f"A{col[key['c_extra.pdf']]}"] = "exclude"
+    wb.save(sheet)
+
+    assert cli.main(["pilot", "alpha", "--evaluate"]) == 0
+    out = capsys.readouterr().out
+    assert "you decided 3 of 3" in out and "you include, the automation excluded: " + key["b_tiede.pdf"] in out
+    res = json.loads((alpha / "screening" / "pilot.json").read_text())
+    assert res["agreement"]["final"]["n"] == 3 and res["agreement"]["final"]["human_include_other_exclude"] == 1
+    assert res["estimate"]["recall"] == 50.0 and res["estimate"]["missed"] == 1.0  # 1 found, 1 of 2 excluded missed
+    assert "Pilot check against a human" in (alpha / "screening" / "screening.html").read_text()
+    assert json.loads((alpha / "screening" / "screening.json").read_text())["human_validation"]["decided"] == 3
+
+    # the build reports prompt versions and the pilot check
+    assert cli.main(["build", "alpha", "--run", "r1", "--no-review"]) == 0
+    run = alpha / "runs" / "r1"
+    archive = json.loads((run / "prompts.json").read_text())
+    assert "screening" in archive["templates"] and len(archive["fingerprints"]["set"]) == 12
+    assert json.loads((run / "run.json").read_text())["prompts"]["set"] == archive["fingerprints"]["set"]
+    gen = json.loads((run / "synthesis_matrix.json").read_text())["generator"]
+    assert set(gen["prompts"]["prompts"]) >= {"cells", "conversation"} and gen["prompts"]["changed"] == []
+    prisma = json.loads((run / "prisma.json").read_text())
+    assert len(prisma["selection_process"]["prompts"]["set"]) == 12 and prisma["human_validation"]["n"] == 3
+    tex = (run / "synthesis_matrix.tex").read_text()
+    assert "screened a stratified random sample of 3" in tex and "prompt set" in tex
+    assert "Prompt version" in (run / "synthesis_matrix.html").read_text()
+    capsys.readouterr()
+    assert cli.main(["status", "alpha"]) == 0
+    assert "Pilot      " in capsys.readouterr().out
+
+
+def test_prompt_fingerprints_change_with_the_text():
+    from synthesis_grunge import prompts
+
+    prompts.configure(None)
+    a = prompts.fingerprints(prompts.SCREENING_PROMPTS)
+    prompts.configure({"screening": prompts.default_templates()["screening"] + " Be strict."})
+    b = prompts.fingerprints(prompts.SCREENING_PROMPTS)
+    prompts.configure(None)
+    assert a["prompts"]["system"] == b["prompts"]["system"] and a["prompts"]["screening"] != b["prompts"]["screening"]
+    assert a["set"] != b["set"] and b["changed"] == ["screening"] and a["changed"] == []

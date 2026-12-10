@@ -491,6 +491,7 @@ def build_report(records: list[dict], s: ScreeningSettings, model: str | list[st
             "uncertain_policy": s.uncertain,
         },
         "selection_process": {
+            "prompts": prompts.fingerprints(prompts.SCREENING_PROMPTS),
             "stage": "Title/abstract screening",
             "basis": (f"Title and abstract: from the BibTeX entry if it has an abstract ({from_bib} records), "
                       f"otherwise copied by the LLM from the first {s.pages} pages of the PDF "
@@ -582,7 +583,7 @@ def summary_lines(report: dict) -> list[str]:
                      if not ag["conflicts_without_rater3"] else
                      f"{ag['conflicts_without_rater3']} conflicts: {ag.get('conflicts_resolved_manually', 0)} decided "
                      f"by you, {open_} open, counted as uncertain "
-                     f"({report['selection_process'].get('uncertain_policy', 'include')}d)")
+                     f"({(report.get('eligibility_criteria') or {}).get('uncertain_policy', 'include')}d)")
         lines.append(f"Raters 1 and 2: agreement {ag['agreement_percent']} % on {ag['records_rated_by_both']} records, "
                      f"Cohen's kappa {ag['cohens_kappa']}, PABAK {ag.get('pabak')}; {conflicts}")
         if open_:

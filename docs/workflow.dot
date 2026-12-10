@@ -18,6 +18,7 @@ digraph workflow {
       <tr><td align="left"><font face="Courier">sgr new</font></td><td colspan="5" align="left">creates projects/&lt;project&gt;/ with project.toml and pdfs/</td></tr>
       <tr><td align="left"><font face="Courier">sgr list / models / available</font></td><td colspan="5" align="left">information only: projects, which role uses which model, model ids of a provider</td></tr>
       <tr><td align="left"><font face="Courier">sgr status</font></td><td colspan="5" align="left">where a project stands and what to do next; reads files only</td></tr>
+      <tr><td align="left"><font face="Courier">sgr pilot [--evaluate]</font></td><td colspan="5" align="left">optional after phase 2: blind sample for you (pilot.xlsx); then compares you with the raters</td></tr>
       <tr><td align="left"><font face="Courier">sgr ping</font></td><td colspan="5" align="left">only tests every model with a short question; changes nothing</td></tr>
       <tr><td align="left"><font face="Courier">scripts/probe_thinking.py</font></td><td colspan="5" align="left">finds the parameter that turns off the thinking of a model; changes nothing</td></tr>
       <tr><td align="left"><font face="Courier">sgr bib</font></td><td>yes</td><td>-</td><td>-</td><td>-</td><td>screening/included.bib</td></tr>
@@ -66,6 +67,7 @@ digraph workflow {
 
   decide   [shape=note, fillcolor="#FFF8E1", label="You: decide the open conflicts in conflicts.xlsx,\nthen sgr screen again (answers come from the cache)"];
   retrieve [shape=note, fillcolor="#FFF8E1", label="You: put the PDFs of to_retrieve.csv into pdfs/;\nthe next run matches them with their entries"];
+  pilot    [shape=note, fillcolor="#FFF8E1", label="Optional, sgr pilot: you screen a blind stratified sample (pilot.xlsx);\nsgr pilot --evaluate compares you with the raters:\nagreement, kappa, estimated sensitivity, missed records"];
 
   subgraph cluster_syn {
     label="3  Synthesis on the full texts of the included PDFs   (sgr build)"; labeljust=l; style="rounded,filled"; fillcolor="#F3E5F5"; color="#888888"; fontname="Helvetica-Bold"; fontsize=11;
@@ -88,7 +90,7 @@ digraph workflow {
   subgraph cluster_out {
     label="5  Output   (sgr build; sgr show writes HTML and LaTeX of a run again)"; labeljust=l; style="rounded,filled"; fillcolor="#ECEFF1"; color="#888888"; fontname="Helvetica-Bold"; fontsize=11;
     v1 [label="Validate against the JSON schema"];
-    v2 [label="runs/<run>/: synthesis_matrix.json, synthesis_matrix.html,\nsynthesis_matrix.tex, included.bib, prisma.json, run.json"];
+    v2 [label="runs/<run>/: synthesis_matrix.json, synthesis_matrix.html,\nsynthesis_matrix.tex, included.bib, prisma.json, run.json,\nprompts.json (prompt texts and SHA-256 versions)"];
   }
 
   check [shape=note, fillcolor="#FFF8E1", label="You: check generated BibTeX entries, quotes not found,\nfindings the revision rejected; compile the LaTeX file"];
@@ -114,6 +116,7 @@ digraph workflow {
   s7 -> s8;
   s8 -> decide [style=dashed, label=" open conflicts"];
   s8 -> retrieve [style=dashed, label=" to_retrieve.csv"];
+  s8 -> pilot [style=dashed, label=" validation"];
   decide -> s4h [style=dashed, constraint=false];
   retrieve -> put [style=dashed, constraint=false];
   s8 -> y0 [label=" sgr build"];

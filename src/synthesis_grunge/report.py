@@ -245,6 +245,11 @@ def _run_info(data: dict) -> str:
         rows.append((f"Model: {esc(role)}", esc(model)))
     for k, v in (gen.get("settings") or {}).items():
         rows.append((esc(k.replace("_", " ")), esc(v)))
+    pr = gen.get("prompts") or {}
+    if pr.get("set"):
+        changed = ", ".join(pr.get("changed") or []) or "none"
+        rows.append(("Prompt version", f"<code>{esc(pr['set'])}</code> (texts in <code>prompts.json</code> of this run; "
+                                       f"changed from the defaults: {esc(changed)})"))
     if gen.get("config_files"):
         rows.append(("Configuration", "<br>".join(f"<code>{esc(f)}</code>" for f in gen["config_files"])))
     h = '<dl class="run">' + "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in rows) + "</dl>"

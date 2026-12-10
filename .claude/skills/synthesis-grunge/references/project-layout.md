@@ -9,14 +9,18 @@ projects/<project>/
   generated.bib         researcher checks: entries guessed from PDFs without a BibTeX entry
   conflicts.xlsx        researcher decides: conflicts of the two raters (column decision)
   to_retrieve.csv       researcher fetches: included records without a PDF
+  pilot.xlsx            researcher decides (optional): blind sample to check the screening
   screening/            program: current state of matching and screening
     screening.json/.html  PRISMA log and view
     included.bib          all BibTeX entries merged
     bibliography.json     matching of PDFs and entries
     conflicts.csv         the conflicts as CSV (conflicts.xlsx wins)
+    pilot_sample.json     the pilot sample and its strata (kept out of the sheet: blind)
+    pilot.json            evaluation of the pilot: agreement, kappa, estimated sensitivity
   runs/<date_time>/     program: one folder per build; unchanged afterwards
     pdfs/                 copies of the PDFs of this synthesis
     synthesis_matrix.json/.html/.tex, included.bib, bibliography.json, prisma.json, run.json
+    prompts.json          the prompt texts of this run with their SHA-256 fingerprints
   .cache/               program: LLM answers, pdf_ids.json; do not touch
 ```
 

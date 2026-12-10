@@ -71,6 +71,19 @@ def project_status(project: Path, cfg) -> dict:
         }
     else:
         st["screening"] = None
+    from .pilot import PILOT_RESULT, PILOT_SAMPLE, PILOT_XLSX
+
+    res = project / STATE_DIR / PILOT_RESULT
+    if res.is_file():
+        r = json.loads(res.read_text(encoding="utf-8"))
+        st["pilot"] = {"state": "evaluated", "when": _when(_mtime(res)), "decided": r["decided"], "n": r["n"],
+                       "recall": (r.get("estimate") or {}).get("recall"),
+                       "kappa_final": ((r.get("agreement") or {}).get("final") or {}).get("cohens_kappa"),
+                       "older_than_sheet": (_mtime(project / PILOT_XLSX) or 0) > (_mtime(res) or 0) + 5}
+    elif (project / STATE_DIR / PILOT_SAMPLE).is_file():
+        st["pilot"] = {"state": "drawn", "sheet": str(project / PILOT_XLSX)}
+    else:
+        st["pilot"] = None
 
     m = latest_matrix(project)
     if m:
@@ -114,6 +127,11 @@ def next_steps(st: dict) -> list[str]:
         steps.append(f"You: put the {sc['to_retrieve']} PDFs of to_retrieve.csv into pdfs/, then: uv run sgr screen {p}")
     if steps and (sc["open_conflicts"] or sc["to_retrieve"]):
         return steps
+    pl = st.get("pilot")
+    if pl and pl["state"] == "drawn":
+        steps.append(f"You: decide the records in pilot.xlsx, then: uv run sgr pilot {p} --evaluate")
+    elif pl and pl.get("older_than_sheet"):
+        steps.append(f"Run: uv run sgr pilot {p} --evaluate (pilot.xlsx changed)")
     run = st["latest_run"]
     if run is None or run["older_than_screening"]:
         steps.append(f"Run: uv run sgr build {p}")
@@ -125,6 +143,8 @@ def next_steps(st: dict) -> list[str]:
         steps.append(f"You: check the {run['quotes_not_found']} quotes not found in the PDF ({run['name']}, HTML view)")
     if not steps:
         steps.append(f"Done: read {run['html']}; compile {run['tex']} with latexmk -lualatex")
+    if not st.get("pilot"):
+        steps.append(f"Optional: check the screening against your own decisions on a sample: uv run sgr pilot {p}")
     return steps
 
 
@@ -150,6 +170,12 @@ def format_status(st: dict) -> str:
                          f"PABAK {sc['pabak']}")
     else:
         lines.append("  Screening  not run yet")
+    pl = st.get("pilot")
+    if pl and pl["state"] == "evaluated":
+        lines.append(f"  Pilot      {pl['when']}: {pl['decided']} of {pl['n']} decided; final decision kappa "
+                     f"{pl['kappa_final']}, estimated sensitivity {pl['recall']} %")
+    elif pl:
+        lines.append("  Pilot      sample drawn, not evaluated yet (pilot.xlsx)")
     run = st["latest_run"]
     if run:
         lines.append(f"  Latest run {run['name']}: {run['themes']} themes x {run['sources']} sources, "

@@ -31,6 +31,13 @@ SCHEMA: dict = {
                     "additionalProperties": {"type": "string"},
                 },
                 "settings": {"type": "object"},
+                "prompts": {
+                    "description": "Version of the prompts: SHA-256 (12 hex digits) per prompt, over all, and the "
+                                   "prompts that differ from the tool's defaults",
+                    "type": "object",
+                    "properties": {"set": {"type": "string"}, "prompts": {"type": "object"},
+                                   "changed": {"type": "array", "items": {"type": "string"}}},
+                },
                 "config_files": {"type": "array", "items": {"type": "string"}},
             },
         },

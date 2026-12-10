@@ -20,6 +20,7 @@ legend top
   | sgr new | creates projects/<project>/ with project.toml and pdfs/ ||||||
   | sgr list / models / available | information only: projects, which role uses which model, model ids of a provider ||||||
   | sgr status | where a project stands and what to do next; reads files only ||||||
+  | sgr pilot [--evaluate] | optional after phase 2: blind sample for you (pilot.xlsx); then compares you with the raters ||||||
   | sgr ping | only tests every model with a short question; changes nothing ||||||
   | scripts/probe_thinking.py | finds the parameter that turns off the thinking of a model; changes nothing ||||||
   | sgr bib | yes | - | - | - | screening/included.bib |
@@ -75,6 +76,11 @@ partition "2  Title/abstract screening, PRISMA 2020   (sgr screen, sgr build; ro
 }
 repeat while (You: open conflicts decided in conflicts.xlsx,\nor PDFs of to_retrieve.csv put into pdfs/?\nThen sgr screen again: answers come from the cache) is (yes)
 -> no: sgr build;
+note right
+  Optional, sgr pilot: you screen a blind stratified sample (pilot.xlsx);
+  sgr pilot --evaluate compares you with the raters:
+  agreement, kappa, estimated sensitivity, missed records
+end note
 
 partition "3  Synthesis on the full texts of the included PDFs   (sgr build)" {
   :New run folder runs/<run>/;\ncopy the included PDFs to runs/<run>/pdfs/;
@@ -94,7 +100,7 @@ partition "4  Review and revision   (sgr build; off with --no-review)" {
 
 partition "5  Output   (sgr build; sgr show writes HTML and LaTeX of a run again)" {
   :Validate against the JSON schema;
-  :runs/<run>/: synthesis_matrix.json, synthesis_matrix.html,\nsynthesis_matrix.tex, included.bib, prisma.json, run.json;
+  :runs/<run>/: synthesis_matrix.json, synthesis_matrix.html,\nsynthesis_matrix.tex, included.bib, prisma.json, run.json,\nprompts.json (prompt texts and SHA-256 versions);
 }
 :You: check generated BibTeX entries, quotes not found,
 findings the revision rejected; compile the LaTeX file;

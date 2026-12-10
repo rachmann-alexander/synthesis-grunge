@@ -25,6 +25,9 @@ from .project import (MATRIX_FILE, PDF_DIR, RUN_LOG, RUNS_DIR, STATE_DIR, Projec
                       state_dir,
                       list_projects, new_run_dir, pdf_files, require_project, resolve_project)
 from .latex_report import write_latex
+from . import prompts
+
+PROMPTS_FILE = "prompts.json"
 from .report import write_report
 from .schema import SCHEMA, validate
 
@@ -126,6 +129,40 @@ def cmd_status(args) -> int:
     cfg = _load(args, project)
     st = project_status(project, cfg)
     print(json.dumps(st, ensure_ascii=False, indent=2) if args.json else format_status(st))
+    return 0
+
+
+def cmd_pilot(args) -> int:
+    from . import pilot
+
+    project = require_project(_project_path(args))
+    sj = project / STATE_DIR / scr.SCREENING_FILE
+    if not sj.is_file():
+        print(f"No screening yet. Run first: sgr screen {project.name}", file=sys.stderr)
+        return 1
+    report = json.loads(sj.read_text(encoding="utf-8"))
+    try:
+        if args.evaluate:
+            res = pilot.evaluate(report, project)
+            report["human_validation"] = res
+            scr.write(report, sj)
+            write_prisma_html(sj, project / PDF_DIR)
+            for line in pilot.summary_lines(res):
+                print(line)
+            print(f"Saved in {project / STATE_DIR / pilot.PILOT_RESULT}; the next build reports it in the HTML and "
+                  "LaTeX methods.")
+        else:
+            sample = pilot.draw(report, project, args.included, args.excluded, args.seed, args.force)
+            print(f"Pilot sample: {len(sample['records'])} records "
+                  f"({sum(1 for r in sample['records'] if r['stratum'] == 'included')} of the "
+                  f"{sample['strata']['included']} records the automation included, "
+                  f"{sum(1 for r in sample['records'] if r['stratum'] == 'excluded')} of the "
+                  f"{sample['strata']['excluded']} it excluded; seed {sample['seed']}).")
+            print(f"Decide them in {project / pilot.PILOT_XLSX} (without the ratings of the models), then run: "
+                  f"sgr pilot {project.name} --evaluate")
+    except pilot.PilotError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
     return 0
 
 
@@ -268,6 +305,11 @@ def run_screening(cfg: Config, project: Path, llm, bib: dict | None) -> dict:
     except ValueError as e:
         raise ConfigError(str(e)) from e
     state = state_dir(project)
+    from .pilot import load_result
+
+    pilot_result = load_result(project)
+    if pilot_result:
+        report["human_validation"] = pilot_result
     scr.write_conflicts(report, state / scr.CONFLICTS_FILE, settings.resolved, project / scr.CONFLICTS_XLSX)
     scr.write(report, state / scr.SCREENING_FILE)
     write_prisma_html(state / scr.SCREENING_FILE, project / PDF_DIR)
@@ -443,7 +485,10 @@ def cmd_build(args) -> int:
         "warnings": result["warnings"],
         "schema_errors": errors,
     }
+    log["prompts"] = prompts.fingerprints()
     (run_dir / RUN_LOG).write_text(json.dumps(log, ensure_ascii=False, indent=2), encoding="utf-8")
+    # the prompt texts of this run, frozen with it (versions: see run.json "prompts")
+    (run_dir / PROMPTS_FILE).write_text(json.dumps(prompts.archive(), ensure_ascii=False, indent=2), encoding="utf-8")
 
     print(f"Synthesis matrix written: {out}  "
           f"({len(result['themes'])} themes x {len(result['sources'])} sources, {log['duration_s']} s)")
@@ -543,6 +588,18 @@ def build_parser() -> argparse.ArgumentParser:
     ls = sub.add_parser("list", help="projects with PDFs, runs and latest result")
     _add_config_args(ls, models=False)
     ls.set_defaults(func=cmd_list)
+
+    pl = sub.add_parser("pilot", help="check the screening against your own decisions on a random sample")
+    _add_config_args(pl, models=False)
+    pl.add_argument("project", help=PROJECT_HELP)
+    pl.add_argument("--evaluate", action="store_true", help="compare your decisions in pilot.xlsx with the screening")
+    pl.add_argument("--included", type=int, default=30, metavar="N",
+                    help="records drawn from those the automation included (default 30)")
+    pl.add_argument("--excluded", type=int, default=70, metavar="N",
+                    help="records drawn from those the automation excluded (default 70)")
+    pl.add_argument("--seed", type=int, default=1, help="random seed, for a reproducible sample (default 1)")
+    pl.add_argument("--force", action="store_true", help="draw a new sample even if pilot.xlsx exists")
+    pl.set_defaults(func=cmd_pilot)
 
     st = sub.add_parser("status", help="where a project stands and what to do next (reads files only)")
     _add_config_args(st, models=False)

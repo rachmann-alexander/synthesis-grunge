@@ -14,6 +14,7 @@ phase. Every `synthesis_matrix.html` shows it in its last chapter. `docs/workflo
 | Command | 1 BibTeX | 2 Screening | 3 Synthesis | 4 Review | Output |
 |---|---|---|---|---|---|
 | `sgr status` | where a project stands and what to do next; reads files only |||||
+| `sgr pilot` | optional, after the screening: checks it against your own blind decisions on a random sample |||||
 | `sgr ping` | tests every model with a short question; changes nothing |||||
 | `sgr bib` | yes | – | – | – | `included.bib` |
 | `sgr screen` | yes | yes | – | – | `screening/`, `conflicts.xlsx`, `to_retrieve.csv` |
@@ -81,6 +82,8 @@ uv run sgr ping my-review                    # do all models answer?
 uv run sgr screen my-review                  # BibTeX matching and screening (PRISMA)
 # decide the open conflicts in projects/my-review/conflicts.xlsx, put the PDFs of to_retrieve.csv into pdfs/
 uv run sgr screen my-review                  # again: takes your decisions, answers come from the cache
+uv run sgr pilot my-review                   # optional: random sample for your own blind decisions (pilot.xlsx)
+uv run sgr pilot my-review --evaluate        # compares your decisions with the raters
 uv run sgr build my-review                   # synthesis: new run in projects/my-review/runs/<date_time>/
 uv run sgr show my-review --open             # HTML view of the latest run
 ```
@@ -99,17 +102,20 @@ projects/re-domain-knowledge/
   generated.bib             you check: BibTeX entries generated for PDFs without one
   conflicts.xlsx            you decide: conflicts of the two raters
   to_retrieve.csv           you fetch: included records without a PDF
+  pilot.xlsx                you decide (optional): blind sample to check the screening against your own decisions
   screening/                program: current state of BibTeX matching and screening
     screening.json/.html      PRISMA log and view
     included.bib              all BibTeX entries merged, with file = {pdfs/...}
     bibliography.json         matching of PDFs and BibTeX entries
     conflicts.csv             the conflicts as CSV (conflicts.xlsx wins)
+    pilot_sample.json, pilot.json   the pilot sample with its strata; its evaluation
   runs/2026-12-01_1905/     program: one folder per build; it does not change afterwards
     pdfs/                     copies of the PDFs of this synthesis: a fixed set per run
     synthesis_matrix.json     the result
     synthesis_matrix.html     the view (PRISMA documentation, matrix, run information, workflow)
     synthesis_matrix.tex      the report for LaTeX, with included.bib of this run
-    prisma.json, run.json     screening of this run; log: models, settings, PDFs, duration, warnings
+    prisma.json, run.json     screening of this run; log: models, settings, prompt versions, PDFs, duration, warnings
+    prompts.json              the texts of all prompts of this run, with their SHA-256 fingerprints
   .cache/                   program: LLM answers and pdf_ids.json (fixed numbers S01 ... of the PDFs); do not touch
 ```
 
@@ -218,6 +224,24 @@ Kappa is low when almost all records are excluded, even with high agreement; PAB
 bias-adjusted kappa, three categories) corrects for that. The HTML shows them in
 the criteria section and in the column "Raters"; the LaTeX file describes the procedure. If the fallback model
 answers for a rater, the rating names it, and the summary counts these cases.
+
+**Pilot check against a human.** Two models agreeing with each other says nothing about how well they agree with
+you. `uv run sgr pilot <project>` draws a stratified random sample from the current screening: by default 30 of the
+records the automation included (include, or uncertain under `uncertain = "include"`) and 70 of those it excluded
+(`--included N`, `--excluded N`, `--seed N`; the seed makes the sample reproducible). It writes `pilot.xlsx` with
+title and abstract only, without the ratings; the strata stay in `screening/pilot_sample.json`. Decide each record
+in the column `decision`, then run `uv run sgr pilot <project> --evaluate`. It compares you with rater 1, rater 2
+and the final automated decision (agreement, Cohen's kappa, both kinds of disagreement; a rater's "uncertain" counts
+as include) and estimates, weighted by the size of the strata, the sensitivity of the automated screening and the
+number of relevant records it missed. The result goes into `screening/pilot.json`, `screening.json`
+(`human_validation`), the HTML and the LaTeX methods. Your pilot decisions do not change the screening; to include a
+record the automation missed, add it to `include_files`. An existing `pilot.xlsx` is never overwritten without
+`--force`. Draw the sample after the criteria are final: a changed screening prompt makes the pilot outdated.
+
+**Prompt versions.** Every screening and every run records a SHA-256 fingerprint (12 hex digits) of each prompt it
+used and one over the whole set, plus the prompts that differ from the tool's defaults (`selection_process.prompts`
+in `screening.json`, `generator.prompts` in `synthesis_matrix.json`, `prompts` in `run.json`). Each run keeps the
+full texts in `prompts.json`. The run information in the HTML and the LaTeX methods name the version.
 
 The result is `screening.json` in the project folder and `runs/<run>/prisma.json` per run.
 The file follows the PRISMA 2020 flow diagram:
@@ -438,6 +462,8 @@ A command started inside a project or run folder works from the nearest folder w
 | `sgr ping [<project>]` | sends a tiny request to every configured model (`--timeout S`) | – |
 | `sgr bib <project>` | phase 1: matches PDFs with BibTeX entries | `screening/included.bib`, `screening/bibliography.json`, `generated.bib` |
 | `sgr screen <project>` | phases 1 and 2: matching and title/abstract screening by two raters | `screening/…`, `conflicts.xlsx`, `to_retrieve.csv` |
+| `sgr pilot <project>` | draws a blind random sample to check the screening against you (`--included N`, `--excluded N`, `--seed N`, `--force`) | `pilot.xlsx`, `screening/pilot_sample.json` |
+| `sgr pilot <project> --evaluate` | compares your pilot decisions with the raters; estimates the sensitivity | `screening/pilot.json`, `screening/screening.json/.html` |
 | `sgr build <project>` | phases 1 to 5: matching, screening, synthesis, review, output | a new folder `runs/<date_time>/` |
 | `sgr show <project>` | writes HTML and LaTeX of a run again, without any model (`--run NAME`, `--open`) | `synthesis_matrix.html/.tex` |
 | `sgr validate <file>` | checks a `synthesis_matrix.json` against the schema | – |

@@ -266,6 +266,23 @@ def _themes(data: dict, cite: Citer) -> str:
     return "\n".join(out)
 
 
+def _validation_sentence(pv: dict) -> str:
+    """The pilot check of the screening against a human, as one or two sentences."""
+    parts = [f"To validate the automated screening, one author screened a stratified random sample of {pv['n']} "
+             f"records blind to the ratings ({pv['n_included_stratum']} of the records the automation included, "
+             f"{pv['n_excluded_stratum']} of those it excluded; seed {pv['seed']})."]
+    final = (pv.get("agreement") or {}).get("final") or {}
+    if final.get("n"):
+        parts.append(f"The final automated decision agreed with the human decision on {final['agreement_percent']}\\,\\% "
+                     f"of the sample (Cohen's $\\kappa = {final['cohens_kappa']}$)")
+        est = pv.get("estimate") or {}
+        if est.get("recall") is not None:
+            parts[-1] += (f"; weighted by stratum, the estimated sensitivity of the automated screening is "
+                          f"{est['recall']}\\,\\% (estimated relevant records missed: {est['missed']})")
+        parts[-1] += "."
+    return " ".join(parts)
+
+
 def _methods(data: dict, prisma: dict | None) -> str:
     gen = data.get("generator") or {}
     project = data.get("project") or {}
@@ -315,6 +332,17 @@ def _methods(data: dict, prisma: dict | None) -> str:
              + (f", {unverified} were not and need checking." if unverified else "."))
     s.append("All decisions and texts of the language models are documented in the files of the run "
              "(prisma.json, synthesis\\_matrix.json, run.json); the authors checked them.")
+    pr = gen.get("prompts") or {}
+    if pr.get("set"):
+        sp = ((prisma or {}).get("selection_process") or {}).get("prompts") or {}
+        s.append("The prompts are archived with the run (prompts.json) and identified by SHA-256 fingerprints: "
+                 f"synthesis prompt set \\texttt{{{tex(pr['set'])}}}"
+                 + (f", screening prompt set \\texttt{{{tex(sp['set'])}}}" if sp.get("set") else "")
+                 + ("; changed from the defaults of the tool: " + tex(", ".join(pr["changed"])) if pr.get("changed")
+                    else "; all prompts are the defaults of the tool") + ".")
+    pv = (prisma or {}).get("human_validation")
+    if pv and pv.get("n"):
+        s.append(_validation_sentence(pv))
     if gen.get("config_files"):
         s.append("Configuration: " + ", ".join("\\texttt{" + tex(Path(f).name) + "}" for f in gen["config_files"]) + ".")
     h = " ".join(s) + "\n"

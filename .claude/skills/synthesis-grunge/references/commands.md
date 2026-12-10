@@ -13,6 +13,8 @@ Commands that use models take `-c FILE` (another global TOML) and `-m ROLE=PROVI
 | `sgr new <project>` | creates the project folder | `project.toml`, `pdfs/` | no |
 | `sgr bib <project>` | phase 1: matches PDFs with BibTeX entries | `screening/included.bib`, `screening/bibliography.json`, `generated.bib` | yes (bibmatch) |
 | `sgr screen <project> [--open]` | phases 1-2: matching, screening by two raters | `screening/…`, `conflicts.xlsx`, `to_retrieve.csv` | yes |
+| `sgr pilot <project> [--included N] [--excluded N] [--seed N] [--force]` | draws a blind stratified sample for the researcher | `pilot.xlsx`, `screening/pilot_sample.json` | no |
+| `sgr pilot <project> --evaluate` | compares the researcher's pilot decisions with the raters; estimates sensitivity and missed records | `screening/pilot.json`, `screening/screening.json/.html` | no |
 | `sgr build <project>` | phases 1-5: matching, screening, synthesis, review, output | `runs/<date_time>/` | yes, many calls |
 | `sgr show <project> [--run NAME] [--open]` | HTML and LaTeX of a run again | `synthesis_matrix.html/.tex` | no |
 | `sgr validate <file>` | checks a synthesis_matrix.json | nothing | no |

@@ -640,6 +640,7 @@ def run(models: Models, pdf_dir: Path, s: Settings, files: list[str] | None = No
             "tool": "synthesis-grunge",
             "version": __version__,
             "models": {r: m[r].name for r in PIPELINE_ROLES if s.review or r not in ("review", "revise")},
+            "prompts": prompts.fingerprints(prompts.SYNTHESIS_PROMPTS),
             "settings": {
                 "language": s.language,
                 "citation_style": s.citation_style,
