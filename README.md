@@ -49,7 +49,10 @@ A build runs these stages:
 8. **Review and revision.** A second model (role `review`) checks, per source, the cells and every statement of
    the syntheses that cites the source against its full text. It reports findings (unsupported, inaccurate,
    missing, misattributed, quote) with a suggestion and a verbatim quote from the source as evidence; the program
-   checks each evidence quote against the PDF. Then the model of role `revise` (without an entry: the default
+   checks each evidence quote against the PDF. A source longer than `[reading] max_chars` is reviewed part by
+   part; the prompt then tells the model that it sees only one part (`{{part_note}}`), so that it does not flag
+   quotes from other parts as missing, and limits it to 10 findings per part. A failing part is reported; the
+   other parts count. Then the model of role `revise` (without an entry: the default
    model) works the findings into each row: it accepts or rejects each finding and revises cells and syntheses.
    New quotes of the revision are kept only if they appear verbatim in the PDF. A theme with many findings is
    revised in batches of 15, so that no answer runs into the model's output limit. The JSON keeps the findings, the
@@ -343,7 +346,7 @@ Values apply in this order; later ones win:
 2. `synthesis-grunge.toml` or `--config FILE`
 3. `projects/<name>/project.toml`
 4. environment variables `SG_MODEL_<ROLE>`, e.g. `SG_MODEL_CELLS=openai:gpt-5.6-sol`
-5. command line, e.g. `--model cells=ide3:zai-org/GLM-5.3` or `-t theme`
+5. command line, e.g. `--model cells=ide3:Qwen/Qwen4-35B-A3B` or `-t theme`
 
 The global file has these sections:
 
@@ -373,8 +376,8 @@ Each role can use another model:
 | `fallback` | replacement when a model fails or returns no valid JSON | none |
 
 Without a configuration file `default` is `anthropic:claude-opus-5-5`. The template from `synthesis-grunge init`
-uses the own server `ide3`, like paper-grunge: Qwen as `default`, GLM as `fallback`, `smallbrain` for `describe`
-and `bibmatch`, `ultrabrain` for `themes`. The run warnings tell how often the fallback stepped in.
+uses the own server `ide3` with native model names: Qwen4 as `default`, `describe` and `bibmatch`, DeepSeek-V4.1-Flash
+as `fallback` and for `themes`. The run warnings tell how often the fallback stepped in.
 Built-in providers: `anthropic` (`claude`), `openai`, `xai` (`grok`), `gemini` (`google`) and `ollama`
 (`local`, no key). A self-hosted server goes into the global file:
 
@@ -388,10 +391,10 @@ extra_body = { chat_template_kwargs = { enable_thinking = false } }
 
 `extra_body` is merged into every request to this provider; here it switches off the thinking of the models.
 Fields for one model only go into `[providers.<name>.model_extra_body."<model>"]`; they are merged into
-`extra_body`. Example, thinking off for GLM on ide3 (Qwen needs `enable_thinking = false` above, GLM ignores it):
+`extra_body`. Example, a switch for one model only:
 
 ```toml
-[providers.ide3.model_extra_body."zai-org/GLM-5.3"]
+[providers.ide3.model_extra_body."<model>"]
 reasoning_effort = "low"
 ```
 
@@ -399,8 +402,9 @@ Fields there replace fields of the request, e.g. `max_tokens = 32000` for a mode
 ignore these switches. Which one works, `scripts/probe_thinking.py` finds out: it sends the same screening question
 with each switch (`chat_template_kwargs`, `thinking`, `reasoning_effort`, `think`, `/nothink`) and reports time,
 answer, reasoning and valid JSON: `uv run python scripts/probe_thinking.py <project> ide3:<model>`. On ide3 (Open
-WebUI) only `reasoning_effort = "low"` turns the thinking of GLM off, and only `enable_thinking = false` (or
-`reasoning_effort = "none"`) that of Qwen. For servers that react to a text at the end of the prompt,
+WebUI), tested 2026-12-12, `enable_thinking = false` (set for the whole provider) turns the thinking of
+DeepSeek-V4.1-Flash and Qwen4-35B-A3B off. ide3 swaps models from time to time; use the native model names, not the
+aliases `smallbrain`/`ultrabrain`, so that every run records which model worked, and test a new model with the script. For servers that react to a text at the end of the prompt,
 `model_prompt_suffix = { "<model>" = " /nothink" }` in `[providers.<name>]` appends it to every prompt of that
 model. The suffix is not part of the cache key, so cached answers stay valid.
 
@@ -416,7 +420,7 @@ A single project can then use it in its `project.toml`:
 
 ```toml
 [models]
-cells = "ide3:zai-org/GLM-5.3"
+cells = "ide3:Qwen/Qwen4-35B-A3B"
 ```
 
 ## Prompts
@@ -438,7 +442,7 @@ the package default.
 | `cells` | fill the cells of one source | `doc_id`, `column_label`, `part`, `themes`, `language`, `max_quotes`, `chunk` |
 | `merge_notes` | merge notes of long sources | `theme_label`, `column_label`, `language`, `notes` |
 | `conversation` | conversation between the sources | `theme_label`, `theme_id`, `theme_description`, `cells`, `language` |
-| `review` | review of one source against the matrix | `doc_id`, `column_label`, `part`, `themes`, `matrix`, `language`, `chunk` |
+| `review` | review of one source against the matrix | `doc_id`, `column_label`, `part`, `part_note` (empty for a one-part source), `themes`, `matrix`, `language`, `chunk` |
 | `revise` | revision of one row with the findings | `theme_label`, `theme_id`, `theme_description`, `cells`, `conversation`, `findings`, `language` |
 
 Write placeholders as `{{name}}`. Curly braces in a prompt's JSON example stay as they are. A typo in a placeholder
@@ -496,7 +500,7 @@ Examples:
 uv run sgr build re-domain-knowledge -q "How is domain knowledge handled in RE?"
 uv run sgr build re-domain-knowledge -t "Knowledge elicitation" -m themes=kiconnect:ChatGPT
 uv run sgr validate projects/re-domain-knowledge/runs/2026-12-01_1905/synthesis_matrix.json
-uv run python scripts/probe_thinking.py re-domain-knowledge ide3:zai-org/GLM-5.3   # which switch turns thinking off?
+uv run python scripts/probe_thinking.py re-domain-knowledge ide3:Qwen/Qwen4-35B-A3B   # which switch turns thinking off?
 ```
 
 Compile the LaTeX report inside the run folder: `latexmk -lualatex synthesis_matrix.tex` (or `lualatex`, `bibtex`,

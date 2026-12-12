@@ -27,7 +27,7 @@ VARIABLES: dict[str, set[str]] = {
     "cells": {"doc_id", "column_label", "part", "themes", "language", "max_quotes", "chunk"},
     "merge_notes": {"theme_label", "column_label", "language", "notes"},
     "conversation": {"theme_label", "theme_id", "theme_description", "cells", "language"},
-    "review": {"doc_id", "column_label", "part", "themes", "matrix", "language", "chunk"},
+    "review": {"doc_id", "column_label", "part", "part_note", "themes", "matrix", "language", "chunk"},
     "revise": {"theme_label", "theme_id", "theme_description", "cells", "conversation", "findings", "language"},
 }
 
@@ -187,6 +187,16 @@ def conversation(theme: dict, cells: list[dict], language: str) -> str:
                   cells=json.dumps(cells, ensure_ascii=False, indent=1))
 
 
+# Only for sources longer than one part (reading.max_chars). Empty for one-part sources, so their prompt
+# stays unchanged. Without it the reviewer of one part flags quotes from the other parts as "not found".
+REVIEW_PART_NOTE = (
+    "\n\nThe source text below is only part {n} of {total} of this source. The matrix covers the whole "
+    "source. Check only notes, statements and quotes whose content lies in this part. A note or quote you "
+    "cannot find in this part may come from another part: do not report it as unsupported, inaccurate or a "
+    "wrong quote. Report a theme as missing only if this part addresses it. Report at most 10 findings."
+)
+
+
 def review(doc_id: str, column_label: str, themes: list[dict], matrix: list[dict], chunk: str,
            chunk_no: int, chunk_total: int, language: str) -> str:
     theme_list = json.dumps(
@@ -194,7 +204,9 @@ def review(doc_id: str, column_label: str, themes: list[dict], matrix: list[dict
         ensure_ascii=False, indent=1,
     )
     part = f" (part {chunk_no} of {chunk_total})" if chunk_total > 1 else ""
-    return render("review", doc_id=doc_id, column_label=column_label, part=part, themes=theme_list,
+    part_note = REVIEW_PART_NOTE.format(n=chunk_no, total=chunk_total) if chunk_total > 1 else ""
+    return render("review", doc_id=doc_id, column_label=column_label, part=part, part_note=part_note,
+                  themes=theme_list,
                   matrix=json.dumps(matrix, ensure_ascii=False, indent=1), language=language, chunk=chunk)
 
 

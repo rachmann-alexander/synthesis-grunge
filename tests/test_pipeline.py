@@ -298,3 +298,39 @@ def test_pdf_ids_stay_when_pdfs_are_added(tmp_path: Path):
     assert [(d.path.name, d.id) for d in load_pdfs(pdfs)] == [("a.pdf", "S03"), ("b.pdf", "S01"), ("d.pdf", "S02")]
     assert [d.id for d in load_pdfs(pdfs, only=["d.pdf"])] == ["S02"]
     assert (tmp_path / ".cache" / "pdf_ids.json").is_file()
+
+
+class PartlyBrokenReviewLLM(FakeLLM):
+    """Two-part sources: the review of part 1 of Staples gives unreadable JSON."""
+
+    def complete(self, system: str, user: str) -> str:
+        if user.startswith("Peer review") and "Source S01 (Staples) (part 1 of 2)" in user:
+            self.calls.append(user)
+            return '{"findings": [ broken'
+        if user.startswith("Merge these partial notes"):
+            self.calls.append(user)
+            return json.dumps({"notes": "Merged notes."})
+        return super().complete(system, user)
+
+
+def test_review_of_a_long_source_part_by_part(pdf_dir: Path):
+    llm = PartlyBrokenReviewLLM()
+    result = run(llm, pdf_dir, Settings(themes=[], workers=1, max_chars=200))
+    assert validate(result) == []
+    reviews = [c for c in llm.calls if c.startswith("Peer review")]
+    assert reviews and all("(part " in c and "is only part" in c and "may come from another part" in c
+                           for c in reviews)
+    # part 1 of Staples failed, part 2 counts: the source is reviewed, the run reports the failed part
+    assert result["review"]["summary"]["reviews_failed"] == 0
+    assert [f["source_id"] for f in result["review"]["findings"]] == ["S01"]
+    assert any("Review of S01" in w and "part 1 of 2" in w and "other parts count" in w
+               for w in result["warnings"])
+
+
+def test_review_prompt_of_a_one_part_source_is_unchanged():
+    """The part note must not change one-part prompts: their cached review answers stay valid."""
+    from synthesis_grunge import prompts
+    one = prompts.review("S01", "Staples", [], [], "text", 1, 1, "English")
+    assert "Source S01 (Staples).\n" in one and "is only part" not in one
+    two = prompts.review("S01", "Staples", [], [], "text", 1, 2, "English")
+    assert "Source S01 (Staples) (part 1 of 2).\n\nThe source text below is only part 1 of 2" in two

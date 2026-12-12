@@ -40,6 +40,7 @@ VARIANTS = {
     "plain": {},
     "chat_template_kwargs enable_thinking=false": {"chat_template_kwargs": {"enable_thinking": False}},
     "thinking type=disabled": {"thinking": {"type": "disabled"}},
+    "chat_template_kwargs thinking=false (DeepSeek)": {"chat_template_kwargs": {"thinking": False}},
     "reasoning_effort=none": {"reasoning_effort": "none"},
     "reasoning_effort=low": {"reasoning_effort": "low"},
     "think=false (Ollama)": {"think": False},

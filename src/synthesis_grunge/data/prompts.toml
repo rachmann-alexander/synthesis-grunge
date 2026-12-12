@@ -220,11 +220,11 @@ Return JSON (all text in {{language}}):
 
 # Step 6, review (role review): a second model checks what the matrix says about one source against the
 # full text of that source.
-# Placeholders: doc_id, column_label, part, themes, matrix, language, chunk
+# Placeholders: doc_id, column_label, part, part_note, themes, matrix, language, chunk
 review = '''
 Peer review of a synthesis matrix: check what the matrix says about one source against the source itself.
 
-Source {{doc_id}} ({{column_label}}){{part}}.
+Source {{doc_id}} ({{column_label}}){{part}}.{{part_note}}
 
 Themes (rows of the matrix):
 {{themes}}

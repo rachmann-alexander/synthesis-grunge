@@ -60,25 +60,25 @@ timeout = 300
 # Roles: default, bibmatch, screening, screening2, screening3, describe, themes, cells, conversation, review, revise, fallback
 # Roles without an entry use "default". Check with: synthesis-grunge ping
 [models]
-default = "ide3:Qwen/Qwen3.8-27B"
+default = "ide3:Qwen/Qwen4-35B-A3B"
 # Steps in when a model fails (error or no valid JSON answer).
-fallback = "ide3:zai-org/GLM-5.3"
+fallback = "ide3:deepseek-ai/DeepSeek-V4.1-Flash-1017"
 # Small model for the many calls on bibliographic data and summaries.
-describe = "ide3:smallbrain"
+describe = "ide3:Qwen/Qwen4-35B-A3B"
 # Reads DOI and title of each PDF for the BibTeX matching and generates missing entries.
-bibmatch = "ide3:smallbrain"
+bibmatch = "ide3:Qwen/Qwen4-35B-A3B"
 # Strong model for the one decision on the themes.
-themes = "ide3:ultrabrain"
+themes = "ide3:deepseek-ai/DeepSeek-V4.1-Flash-1017"
 # Screening raters 1, 2 and 3: three different models, so that the raters are independent.
-# screening = "ide3:ultrabrain"
-# screening2 = "ide3:smallbrain"
+# screening = "ide3:deepseek-ai/DeepSeek-V4.1-Flash-1017"
+# screening2 = "kiconnect:ChatGPT"
 # screening3 = "kiconnect:ChatGPT"
-# cells = "ide3:Qwen/Qwen3.8-27B"
-# conversation = "ide3:ultrabrain"
+# cells = "ide3:Qwen/Qwen4-35B-A3B"
+# conversation = "ide3:deepseek-ai/DeepSeek-V4.1-Flash-1017"
 # Reviewer: best a different, strong model, so that the matrix is not checked by its own author.
-# review = "ide3:ultrabrain"
+# review = "ide3:deepseek-ai/DeepSeek-V4.1-Flash-1017"
 # Works the reviewer's feedback in; without an entry the default model.
-# revise = "ide3:Qwen/Qwen3.8-27B"
+# revise = "ide3:Qwen/Qwen4-35B-A3B"
 #
 # Mixing vendors:
 # default  = "anthropic:claude-opus-5-5"

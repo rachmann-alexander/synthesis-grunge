@@ -360,10 +360,16 @@ def review_source(llm: LLM, doc: PdfDocument, source: dict, themes: list[dict], 
     about = matrix_about(source, themes, matrix)
     valid = {t["id"] for t in themes}
     chunks = chunk_pages(doc.pages, s.max_chars)
-    findings, assessments = [], []
+    findings, assessments, failed_parts = [], [], []
     for n, chunk in enumerate(chunks, start=1):
-        data = complete_json(llm, prompts.system(), prompts.review(
-            doc.id, source["column_label"], themes, about, chunk, n, len(chunks), s.language))
+        try:
+            data = complete_json(llm, prompts.system(), prompts.review(
+                doc.id, source["column_label"], themes, about, chunk, n, len(chunks), s.language))
+        except (LLMError, ValueError) as e:
+            if len(chunks) == 1:
+                raise
+            failed_parts.append(f"part {n} of {len(chunks)}: {str(e)[:120]}")
+            continue
         if _opt_str(data.get("assessment")):
             assessments.append(str(data["assessment"]).strip())
         for f in data.get("findings") or []:
@@ -381,7 +387,12 @@ def review_source(llm: LLM, doc: PdfDocument, source: dict, themes: list[dict], 
                 "comment": str(f["comment"]).strip(), "suggestion": _opt_str(f.get("suggestion")) or "",
                 "evidence": evidence,
             })
-    return {"findings": findings, "assessment": " ".join(assessments) or None}
+    if failed_parts and len(failed_parts) == len(chunks):
+        raise LLMError("every part failed; " + failed_parts[0])
+    out = {"findings": findings, "assessment": " ".join(assessments) or None}
+    if failed_parts:
+        out["failed_parts"] = failed_parts
+    return out
 
 
 # ---------------------------------------------------------------- step 7: revision
@@ -520,6 +531,9 @@ def review_and_revise(m: dict[str, LLM], docs: list[PdfDocument], sources: list[
             log.warning("  %s: review failed (%s)", pair[0].id, str(e)[:200])
             warnings.append(f"Review of {pair[0].id} ({pair[0].path.name}) failed: {str(e)[:160]}")
             r = {"findings": [], "assessment": None, "failed": True}
+        for err in r.get("failed_parts", []):
+            log.warning("  %s: review of %s failed", pair[0].id, err)
+            warnings.append(f"Review of {pair[0].id} ({pair[0].path.name}), {err}; the other parts count")
         done[0] += 1
         log.info("  %s reviewed (%d/%d): %d findings", pair[0].id, done[0], len(docs), len(r["findings"]))
         return r

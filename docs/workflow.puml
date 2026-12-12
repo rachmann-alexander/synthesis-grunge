@@ -92,7 +92,7 @@ partition "3  Synthesis on the full texts of the included PDFs   (sgr build)" {
 }
 
 partition "4  Review and revision   (sgr build; off with --no-review)" {
-  :Another model checks, per source, the cells and every\nstatement of the syntheses that cites it against the\nfull text; findings with evidence  (role review);
+  :Another model checks, per source, the cells and every\nstatement of the syntheses that cites it against the\nfull text; findings with evidence  (role review)\nLong sources part by part: the model knows it sees one part;\na failing part is reported, the other parts count;
   :Check each evidence quote against the PDF text;
   :Work the findings into the rows, 15 findings per call:\naccept or reject each finding  (role revise);
   :Keep new quotes only if they are in the PDF;
